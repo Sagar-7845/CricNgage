@@ -6,6 +6,7 @@
 //   history     number[]       the player's picks in this role, oldest first
 //   role        'bat' | 'bowl' the player's role for the pick being predicted
 //   lastAiPick  number | null  what the AI played on the previous ball in this role
+//   aiPicks     number[]       the AI's recent picks in this role, oldest first
 //
 // Pure functions, no randomness.
 
@@ -146,13 +147,41 @@ export function secondGuess({ lastAiPick }) {
   return normalize(Array.from({ length: SIDES }, (_, i) => (i + 1 === lastAiPick ? SECOND_GUESS_AVOID : 1)));
 }
 
+/** How many recent AI bats the adaptation predictor looks at. */
+export const ADAPTATION_WINDOW = 6;
+
+/**
+ * 7. Adaptation (bowling only): assumes the player has noticed what the AI bats and
+ * bowls the numbers it has batted most often in recent balls.
+ */
+export function adaptation({ aiPicks = [] }) {
+  const recent = aiPicks.slice(-ADAPTATION_WINDOW);
+  if (recent.length === 0) return uniform();
+  const counts = Array(SIDES).fill(0);
+  for (const pick of recent) counts[pick - 1] += 1;
+  return smoothCounts(counts, 0.5);
+}
+
+const BOTH = ['bat', 'bowl'];
+
+/** `roles` lists the player roles whose ensemble includes the predictor. */
 export const PREDICTORS = [
-  { id: 'frequency', name: 'Frequency', about: 'How often you pick each number', predict: frequency },
-  { id: 'markov1', name: 'Markov 1', about: 'What you pick after your last number', predict: markov1 },
-  { id: 'markov2', name: 'Markov 2', about: 'What you pick after your last two', predict: markov2 },
-  { id: 'habits', name: 'Human habits', about: 'No repeats, 4s and 6s when batting, plus or minus 1', predict: habits },
-  { id: 'pattern', name: 'Pattern', about: 'Repeats, cycles and steps in your last 5', predict: pattern },
-  { id: 'secondGuess', name: 'Second guess', about: 'Assumes you dodge its last number', predict: secondGuess },
+  { id: 'frequency', name: 'Frequency', about: 'How often you pick each number', predict: frequency, roles: BOTH },
+  { id: 'markov1', name: 'Markov 1', about: 'What you pick after your last number', predict: markov1, roles: BOTH },
+  { id: 'markov2', name: 'Markov 2', about: 'What you pick after your last two', predict: markov2, roles: BOTH },
+  { id: 'habits', name: 'Human habits', about: 'No repeats, 4s and 6s when batting, plus or minus 1', predict: habits, roles: BOTH },
+  { id: 'pattern', name: 'Pattern', about: 'Repeats, cycles and steps in your last 5', predict: pattern, roles: BOTH },
+  { id: 'secondGuess', name: 'Second guess', about: 'Assumes you dodge its last number', predict: secondGuess, roles: BOTH },
+  { id: 'adaptation', name: 'Adaptation', about: 'Assumes you bowl what it has batted lately', predict: adaptation, roles: ['bowl'] },
 ];
 
 export const PREDICTOR_IDS = PREDICTORS.map((p) => p.id);
+
+/** The predictors in the ensemble for one player role. */
+export function predictorsFor(playerRole) {
+  return PREDICTORS.filter((p) => p.roles.includes(playerRole));
+}
+
+export function predictorIdsFor(playerRole) {
+  return predictorsFor(playerRole).map((p) => p.id);
+}

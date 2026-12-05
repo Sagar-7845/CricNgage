@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   PREDICTORS,
+  adaptation,
   detectPattern,
   frequency,
   habits,
   markov1,
   markov2,
   pattern,
+  predictorIdsFor,
   secondGuess,
 } from './predictors.js';
 
@@ -19,7 +21,7 @@ describe('every predictor', () => {
     ctx([]),
     ctx([3]),
     ctx([1, 2, 3, 4, 5], { role: 'bat', lastAiPick: 2 }),
-    ctx([6, 6, 6, 1, 6, 2, 6, 6], { lastAiPick: 6 }),
+    ctx([6, 6, 6, 1, 6, 2, 6, 6], { lastAiPick: 6, aiPicks: [5, 5, 4, 5] }),
   ];
 
   it.each(PREDICTORS.map((p) => [p.id, p.predict]))('%s returns a valid distribution', (_, predict) => {
@@ -114,5 +116,23 @@ describe('secondGuess', () => {
     const dist = secondGuess(ctx([1], { lastAiPick: 5 }));
     expect(dist[4]).toBeLessThan(dist[0]);
     [0, 1, 2, 3, 5].forEach((i) => expect(dist[i]).toBeCloseTo(dist[0]));
+  });
+});
+
+describe('adaptation', () => {
+  it('expects the player to bowl what the AI has batted most lately', () => {
+    const dist = adaptation(ctx([], { aiPicks: [1, 1, 1, 1, 1, 1, 5, 5, 5, 2] }));
+    expect(top(dist)).toBe(5); // only the last 6 AI bats count: 1, 1, 5, 5, 5, 2
+    expect(dist[4]).toBeGreaterThan(dist[0]);
+  });
+
+  it('is uniform before the AI has batted', () => {
+    adaptation(ctx([])).forEach((p) => expect(p).toBeCloseTo(1 / 6));
+  });
+
+  it('is only in the bowling ensemble', () => {
+    expect(predictorIdsFor('bowl')).toContain('adaptation');
+    expect(predictorIdsFor('bat')).not.toContain('adaptation');
+    expect(predictorIdsFor('bat')).toHaveLength(6);
   });
 });

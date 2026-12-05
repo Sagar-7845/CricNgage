@@ -16,7 +16,9 @@ function decisionText(b) {
   if (b.aiRole === 'bowl') {
     return `Bowled ${b.pick}, the number it rated most likely for you (${pct(b.distribution[b.pick - 1])}). ${driver} drove it.`;
   }
-  return `Expected you to bowl ${b.prediction}, so it batted ${b.pick} for the best expected runs (${b.expectedRuns[b.pick - 1].toFixed(1)}). ${driver} drove the read.`;
+  const { exploitWeight, final, blocked } = b.batting;
+  const blockedNote = blocked ? ` ${blocked} was off limits after three in a row.` : '';
+  return `Read you as most likely to bowl ${b.prediction} (${pct(b.distribution[b.prediction - 1])}). It batted from a ${pct(1 - exploitWeight)} safe, ${pct(exploitWeight)} exploit mix and drew ${b.pick} (a ${pct(final[b.pick - 1])} chance).${blockedNote} ${driver} drove the read.`;
 }
 
 /** What the AI was thinking: predictor weights, the blended read and what drove the decision. */
@@ -36,7 +38,7 @@ export function BrainPanel({ brain, currentWeights, pending }) {
       <section aria-labelledby="brain-w">
         <h3 id="brain-w" className="brain__h">Predictor weights</h3>
         <ul className="weights">
-          {PREDICTORS.map((p) => {
+          {PREDICTORS.filter((p) => p.id in weights).map((p) => {
             const w = weights[p.id];
             const driver = show && brain.driver === p.id;
             return (
@@ -86,10 +88,50 @@ export function BrainPanel({ brain, currentWeights, pending }) {
           {brain.expectedRuns && (
             <p className="brain__legend">Bottom row: expected runs for the AI batting that number.</p>
           )}
+          {brain.batting && <BattingMix batting={brain.batting} pick={brain.pick} />}
           <p className="brain__decision">{decisionText(brain)}</p>
           {brain.pattern && <p className="brain__legend">Pattern spotted: {describePattern(brain.pattern)}.</p>}
         </section>
       )}
+    </div>
+  );
+}
+
+/** Safe versus exploit split, and the resulting chance of batting each number. */
+function BattingMix({ batting, pick }) {
+  const exploit = batting.exploitWeight;
+  return (
+    <div className="mix">
+      <h3 className="brain__h">Batting mix</h3>
+      <div className="mix__bar" aria-hidden="true">
+        <span className="mix__safe" style={{ width: pct(1 - exploit) }} />
+        <span className="mix__exploit" style={{ width: pct(exploit) }} />
+      </div>
+      <p className="mix__legend">
+        <span>
+          <span className="mix__key mix__key--safe" aria-hidden="true" />
+          Safe {pct(1 - exploit)}
+        </span>
+        <span>
+          Exploit {pct(exploit)}
+          <span className="mix__key mix__key--exploit" aria-hidden="true" />
+        </span>
+      </p>
+      <p className="brain__legend">
+        Safe bats n with chance in proportion to 1/n. Exploit chases expected runs. The stronger its read, the
+        more it exploits.
+      </p>
+      <ol className="odds" aria-label="Chance it batted each number">
+        {batting.final.map((p, i) => (
+          <li
+            key={i}
+            className={`odds__cell${i + 1 === pick ? ' odds__cell--pick' : ''}${i + 1 === batting.blocked ? ' odds__cell--blocked' : ''}`}
+          >
+            <span className="odds__num">{i + 1}</span>
+            <span className="odds__pct">{i + 1 === batting.blocked ? 'Off' : pct(p)}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
