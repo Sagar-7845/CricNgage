@@ -4,7 +4,7 @@
 // and builds 'start-ball' actions with `startBallAction`, which takes an injectable rng.
 
 import { createMatch, currentInnings, isValidPick, playPicks, playerRole, randomPick } from './duel.js';
-import { chooseAiMove, createModel, recordPick } from './ai.js';
+import { createModel, decide, learn, noteAiPick } from './ai.js';
 
 export const COUNTDOWN_SECONDS = 3;
 
@@ -24,10 +24,9 @@ export function createDuel({ firstBatter, model = createModel() }) {
 
 /** Build the action that starts a ball. The AI commits to its number before the player picks. */
 export function startBallAction(state, rng = Math.random, options) {
-  const aiRole = playerRole(state.match) === 'bat' ? 'bowl' : 'bat';
   return {
     type: 'start-ball',
-    aiPlan: chooseAiMove(state.model, aiRole, rng, options),
+    aiPlan: decide(state.model, playerRole(state.match), rng, options),
     fallbackPick: randomPick(rng),
   };
 }
@@ -59,7 +58,9 @@ function resolve(state) {
   return {
     ...state,
     match,
-    model: timedOut ? state.model : recordPick(state.model, playerPick),
+    model: timedOut
+      ? noteAiPick(state.model, role, aiPick)
+      : learn(state.model, role, playerPick, aiPick),
     phase: 'reveal',
     count: 0,
     lastBall: {
@@ -73,6 +74,7 @@ function resolve(state) {
       inningsEnded,
       prediction: state.aiPlan.prediction,
       confidence: state.aiPlan.confidence,
+      brain: state.aiPlan.brain ?? null,
       read,
     },
     reads: read ? [...state.reads, read] : state.reads,

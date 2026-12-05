@@ -1,105 +1,177 @@
-// The AI opponent's read on the player.
-// Predicts the player's next pick from a blend of:
-//   - overall frequency of each number, and
-//   - a first-order Markov model: what the player picked after their previous number.
-// Pure functions; the model is immutable data. Randomness is injected via `rng`.
+// The AI opponent: an ensemble of six predictors (see predictors.js).
+//
+// - Each predictor gives a distribution over 1..6 for the player's next pick.
+// - Each predictor's recent accuracy is tracked as an exponentially decayed average of the
+//   probability it gave to the number the player actually picked.
+// - Weights are those accuracy scores raised to SHARPNESS and normalised, so the best
+//   recent performer dominates without silencing the rest.
+// - Separate memories for when the player bats and when they bowl.
+// - Bowling AI: bowls the number the player is most likely to pick.
+//   Batting AI: bats the number with the highest expected runs, n * P(player does not bowl n).
+// - With probability EXPLORE it plays a random "wildcard" number, so it is never fully predictable.
+//
+// Pure functions. The model is plain immutable data that round-trips through JSON.
 
 import { randomPick } from './duel.js';
+import { PREDICTORS, PREDICTOR_IDS, detectPattern } from './predictors.js';
+
+export const MEMORY_VERSION = 2;
+/** Each ball, a predictor's accuracy score keeps this share of its old value. */
+export const DECAY = 0.8;
+/** Exponent applied to accuracy scores before normalising into weights. */
+export const SHARPNESS = 3;
+/** Chance of a random wildcard pick. */
+export const EXPLORE = 0.08;
+/** Picks remembered per role. */
+export const HISTORY_LIMIT = 300;
 
 const SIDES = 6;
-/** Laplace smoothing so unseen numbers never have zero probability. */
-const SMOOTHING = 1;
-/** How many observed transitions before the Markov model gets half its maximum weight. */
-const MARKOV_HALF_WEIGHT_AT = 3;
-/** Upper bound on the Markov model's share of the blend. */
-const MAX_MARKOV_WEIGHT = 0.7;
-/** Chance the AI ignores its read and plays a random number, so it is never fully predictable. */
-export const DEFAULT_EXPLORE = 0.15;
+const STARTING_SCORE = 1 / SIDES;
 
-export function createModel() {
+function freshRole() {
   return {
-    counts: Array(SIDES).fill(0),
-    transitions: Array.from({ length: SIDES }, () => Array(SIDES).fill(0)),
-    last: null,
-    total: 0,
+    history: [],
+    lastAiPick: null,
+    scores: Object.fromEntries(PREDICTOR_IDS.map((id) => [id, STARTING_SCORE])),
   };
 }
 
-/** Record one of the player's picks. Returns a new model. */
-export function recordPick(model, pick) {
-  const i = pick - 1;
-  const counts = model.counts.map((c, j) => (j === i ? c + 1 : c));
-  const transitions =
-    model.last === null
-      ? model.transitions
-      : model.transitions.map((row, r) =>
-          r === model.last - 1 ? row.map((c, j) => (j === i ? c + 1 : c)) : row,
-        );
-  return { counts, transitions, last: pick, total: model.total + 1 };
+export function createModel() {
+  return { version: MEMORY_VERSION, bat: freshRole(), bowl: freshRole() };
 }
 
-function smoothed(row) {
-  const total = row.reduce((a, b) => a + b, 0);
-  return row.map((c) => (c + SMOOTHING) / (total + SMOOTHING * SIDES));
-}
+const isPick = (n) => Number.isInteger(n) && n >= 1 && n <= SIDES;
 
-/** How much weight the Markov model gets for the current context. */
-export function markovWeight(model) {
-  if (model.last === null) return 0;
-  const n = model.transitions[model.last - 1].reduce((a, b) => a + b, 0);
-  return (MAX_MARKOV_WEIGHT * n) / (n + MARKOV_HALF_WEIGHT_AT);
-}
-
-/** Probability the player picks each of 1..6 next (index 0 is the number 1). */
-export function predictDistribution(model) {
-  const freq = smoothed(model.counts);
-  const w = markovWeight(model);
-  if (w === 0) return freq;
-  const markov = smoothed(model.transitions[model.last - 1]);
-  return freq.map((f, i) => (1 - w) * f + w * markov[i]);
-}
-
-/** The single most likely next pick, with ties broken at random. */
-export function predict(model, rng = Math.random) {
-  const distribution = predictDistribution(model);
-  const best = Math.max(...distribution);
-  const candidates = distribution
-    .map((p, i) => (Math.abs(p - best) < 1e-12 ? i + 1 : null))
-    .filter((n) => n !== null);
-  const pick = candidates[Math.floor(rng() * candidates.length)];
-  return { pick, confidence: best, distribution };
-}
-
-function weightedChoice(weights, rng) {
-  const total = weights.reduce((a, b) => a + b, 0);
-  let r = rng() * total;
-  for (let i = 0; i < weights.length; i++) {
-    r -= weights[i];
-    if (r < 0) return i + 1;
+function sanitizeRole(raw) {
+  const fresh = freshRole();
+  if (!raw || typeof raw !== 'object') return fresh;
+  const history = Array.isArray(raw.history) ? raw.history.filter(isPick).slice(-HISTORY_LIMIT) : [];
+  const lastAiPick = isPick(raw.lastAiPick) ? raw.lastAiPick : null;
+  const scores = { ...fresh.scores };
+  for (const id of PREDICTOR_IDS) {
+    const s = raw.scores?.[id];
+    if (typeof s === 'number' && s > 0 && s <= 1) scores[id] = s;
   }
-  return weights.length;
+  return { history, lastAiPick, scores };
+}
+
+/** Accept anything (e.g. parsed localStorage) and return a valid model. */
+export function sanitizeModel(raw) {
+  if (!raw || typeof raw !== 'object' || raw.version !== MEMORY_VERSION) return createModel();
+  return { version: MEMORY_VERSION, bat: sanitizeRole(raw.bat), bowl: sanitizeRole(raw.bowl) };
+}
+
+export function picksSeen(model) {
+  return { bat: model.bat.history.length, bowl: model.bowl.history.length, total: model.bat.history.length + model.bowl.history.length };
+}
+
+/** Turn accuracy scores into weights that sum to 1. */
+export function weightsFrom(scores) {
+  const raw = PREDICTOR_IDS.map((id) => Math.max(scores[id], 1e-6) ** SHARPNESS);
+  const total = raw.reduce((a, b) => a + b, 0);
+  return Object.fromEntries(PREDICTOR_IDS.map((id, i) => [id, raw[i] / total]));
+}
+
+function contextFor(model, playerRole) {
+  const mem = model[playerRole];
+  return { history: mem.history, role: playerRole, lastAiPick: mem.lastAiPick };
+}
+
+/** Every predictor's distribution, the weights, and the blended distribution. */
+export function analyse(model, playerRole) {
+  const ctx = contextFor(model, playerRole);
+  const predictions = Object.fromEntries(PREDICTORS.map((p) => [p.id, p.predict(ctx)]));
+  const weights = weightsFrom(model[playerRole].scores);
+  const distribution = Array.from({ length: SIDES }, (_, i) =>
+    PREDICTOR_IDS.reduce((sum, id) => sum + weights[id] * predictions[id][i], 0),
+  );
+  return { predictions, weights, distribution, pattern: detectPattern(ctx.history) };
+}
+
+/** Expected runs for the AI batting each number: n * P(player does not bowl n). */
+export function expectedRuns(bowlDistribution) {
+  return bowlDistribution.map((p, i) => (i + 1) * (1 - p));
+}
+
+/** 1-based index of the largest value; ties broken with rng. */
+export function argmax(values, rng = Math.random) {
+  const best = Math.max(...values);
+  const ties = [];
+  values.forEach((v, i) => {
+    if (Math.abs(v - best) < 1e-12) ties.push(i + 1);
+  });
+  return ties[Math.floor(rng() * ties.length)];
+}
+
+/** The predictor contributing most to the blended probability of `number`. */
+export function driverFor({ predictions, weights }, number) {
+  let best = PREDICTOR_IDS[0];
+  for (const id of PREDICTOR_IDS) {
+    if (weights[id] * predictions[id][number - 1] > weights[best] * predictions[best][number - 1]) best = id;
+  }
+  return best;
 }
 
 /**
- * Choose the AI's number for the next ball.
- * Bowling: bowl the prediction (to get the player out).
- * Batting: avoid the prediction, favouring bigger numbers the player is unlikely to pick.
- * With probability `explore`, play a random number instead.
- *
- * @param {'bat' | 'bowl'} aiRole
- * @returns {{ pick: number, prediction: number, confidence: number }}
+ * Decide the AI's number for the next ball.
+ * @param {'bat' | 'bowl'} playerRole the player's role this ball
+ * @returns {{ pick, prediction, confidence, brain }}
  */
-export function chooseAiMove(model, aiRole, rng = Math.random, { explore = DEFAULT_EXPLORE } = {}) {
-  const read = predict(model, rng);
-  const base = { prediction: read.pick, confidence: read.confidence };
+export function decide(model, playerRole, rng = Math.random, { explore = EXPLORE } = {}) {
+  const analysis = analyse(model, playerRole);
+  const { distribution } = analysis;
+  const aiRole = playerRole === 'bat' ? 'bowl' : 'bat';
+  const prediction = argmax(distribution, rng);
+  const runs = aiRole === 'bat' ? expectedRuns(distribution) : null;
 
-  if (rng() < explore) return { ...base, pick: randomPick(rng) };
-  if (aiRole === 'bowl') return { ...base, pick: read.pick };
+  const wildcard = rng() < explore;
+  let pick;
+  if (wildcard) pick = randomPick(rng);
+  else if (aiRole === 'bowl') pick = prediction;
+  else pick = argmax(runs, rng);
 
-  const weights = read.distribution.map((p, i) =>
-    i + 1 === read.pick ? 0 : (i + 1) * (1 - p) ** 3,
+  return {
+    pick,
+    prediction,
+    confidence: distribution[prediction - 1],
+    brain: {
+      playerRole,
+      aiRole,
+      pick,
+      prediction,
+      wildcard,
+      driver: wildcard ? null : driverFor(analysis, prediction),
+      weights: analysis.weights,
+      distribution,
+      expectedRuns: runs,
+      pattern: analysis.pattern,
+    },
+  };
+}
+
+/**
+ * Learn from the player's actual pick: score every predictor on what it said before
+ * the pick, then add the pick to that role's history.
+ */
+export function learn(model, playerRole, playerPick, aiPick) {
+  const mem = model[playerRole];
+  const { predictions } = analyse(model, playerRole);
+  const scores = Object.fromEntries(
+    PREDICTOR_IDS.map((id) => [id, DECAY * mem.scores[id] + (1 - DECAY) * predictions[id][playerPick - 1]]),
   );
-  return { ...base, pick: weightedChoice(weights, rng) };
+  return {
+    ...model,
+    [playerRole]: {
+      history: [...mem.history, playerPick].slice(-HISTORY_LIMIT),
+      lastAiPick: aiPick,
+      scores,
+    },
+  };
+}
+
+/** Remember the AI's pick without learning from the player (used when the player timed out). */
+export function noteAiPick(model, playerRole, aiPick) {
+  return { ...model, [playerRole]: { ...model[playerRole], lastAiPick: aiPick } };
 }
 
 /** Summary of how well the AI read the player. */

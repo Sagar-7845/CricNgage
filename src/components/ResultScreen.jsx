@@ -24,7 +24,7 @@ function readVerdict(rate, total) {
 }
 
 /** Final result, both innings and the AI's read accuracy. */
-export function ResultScreen({ match, reads, onRematch, onResetAi }) {
+export function ResultScreen({ match, reads, onRematch, onOpenSettings }) {
   const headingRef = useRef(null);
   useEffect(() => {
     headingRef.current?.focus();
@@ -83,10 +83,10 @@ export function ResultScreen({ match, reads, onRematch, onResetAi }) {
 
       <div className="result__actions">
         <button type="button" className="btn btn--primary btn--wide" onClick={onRematch}>Rematch</button>
-        <button type="button" className="btn btn--ghost btn--wide" onClick={onResetAi}>
-          Rematch with a fresh AI
+        <button type="button" className="btn btn--ghost btn--wide" aria-haspopup="dialog" onClick={onOpenSettings}>
+          Settings
         </button>
-        <p className="result__note">A rematch keeps the AI&rsquo;s memory of your picks. A fresh AI starts from nothing.</p>
+        <p className="result__note">The AI keeps learning from your picks across duels. You can reset its memory in Settings.</p>
       </div>
     </main>
   );

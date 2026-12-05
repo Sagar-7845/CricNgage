@@ -1,10 +1,13 @@
-import { useEffect, useReducer, useRef } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { currentInnings, getTarget } from '../game/duel.js';
+import { weightsFrom } from '../game/ai.js';
 import { createDuel, duelReducer, startBallAction } from '../game/flow.js';
 import { AiReadChip } from './AiReadChip.jsx';
+import { BrainPanel } from './BrainPanel.jsx';
 import { OverStrip } from './OverStrip.jsx';
 import { PickPad } from './PickPad.jsx';
 import { Scoreboard } from './Scoreboard.jsx';
+import { Sheet } from './Sheet.jsx';
 import { FlapBoard } from './SplitFlap.jsx';
 
 function outcomeOf(ball) {
@@ -27,11 +30,17 @@ function announce(ball, match) {
 }
 
 /** The six-ball duel: scoreboard, countdown, split-flap reveal and the over strip. */
-export function DuelScreen({ firstBatter, model, onComplete }) {
+export function DuelScreen({ firstBatter, model, onModelChange, onComplete }) {
   const [state, dispatch] = useReducer(duelReducer, { firstBatter, model }, createDuel);
   const { match, phase, count, playerPick, lastBall } = state;
   const actionRef = useRef(null);
   const headingRef = useRef(null);
+  const [brainOpen, setBrainOpen] = useState(false);
+
+  // Hand every update of the AI's memory up so it is saved after each ball.
+  useEffect(() => {
+    onModelChange?.(state.model);
+  }, [state.model, onModelChange]);
 
   // Countdown: one tick a second. The reducer resolves the ball on the last tick.
   useEffect(() => {
@@ -91,13 +100,18 @@ export function DuelScreen({ firstBatter, model, onComplete }) {
         <div key={`six-${match.current}-${viewInnings.balls.length}`} className="floodlight-burst" aria-hidden="true" />
       )}
 
-      <h1 className="duel__title" ref={headingRef} tabIndex={-1}>
-        <span className="tape-tag">Matchup Duel</span>
-        <span className="duel__role">
-          You {playerBats ? 'bat' : 'bowl'}
-          {match.current === 1 && !complete && ` · target ${getTarget(match)}`}
-        </span>
-      </h1>
+      <header className="duel__head">
+        <h1 className="duel__title" ref={headingRef} tabIndex={-1}>
+          <span className="tape-tag">Matchup Duel</span>
+          <span className="duel__role">
+            You {playerBats ? 'bat' : 'bowl'}
+            {match.current === 1 && !complete && ` · target ${getTarget(match)}`}
+          </span>
+        </h1>
+        <button type="button" className="btn btn--ghost btn--s" aria-haspopup="dialog" onClick={() => setBrainOpen(true)}>
+          AI brain
+        </button>
+      </header>
 
       <Scoreboard innings={viewInnings} inningsIndex={viewIndex} target={viewTarget} />
 
@@ -163,6 +177,14 @@ export function DuelScreen({ firstBatter, model, onComplete }) {
           onPick={(n) => dispatch({ type: 'pick', pick: n })}
         />
       </div>
+
+      <Sheet open={brainOpen} title="AI brain" onClose={() => setBrainOpen(false)}>
+        <BrainPanel
+          brain={lastBall?.brain ?? null}
+          pending={phase === 'countdown'}
+          currentWeights={weightsFrom(state.model[playerBats ? 'bat' : 'bowl'].scores)}
+        />
+      </Sheet>
 
       <p className="sr-only" aria-live="polite">
         {showingLast ? announce(lastBall, match) : ''}

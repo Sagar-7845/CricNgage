@@ -5,6 +5,7 @@ A companion web app for friends watching a live cricket match together. It is bu
 ## Status
 
 - **Phase 1 (done): Matchup Duel.** A solo six-ball hand cricket duel against an AI opponent that learns your picks.
+- **Phase 1.5 (done): ensemble AI.** Six predictors weighted by recent accuracy, separate bat and bowl memories persisted in localStorage, an "AI brain" panel and a memory reset in Settings.
 - Later phases (not started) will add multiplayer and watch-along features. Do not build them unless asked.
 
 ## Commands
@@ -25,7 +26,9 @@ src/
   App.jsx                  screen routing (start -> duel -> result), keeps the AI model across rematches
   game/                    pure logic: no React and no DOM. Everything here is unit tested.
     duel.js                hand cricket rules: balls, innings, target, result, toss
-    ai.js                  opponent model: frequency + first-order Markov prediction
+    predictors.js          the six predictors, each returning a distribution over 1..6
+    ai.js                  the ensemble: weighting, decisions (decide), learning (learn), model sanitising
+    memoryStore.js         load/save/clear the AI memory in localStorage (storage is injectable)
     flow.js                duel state machine (ready -> countdown -> reveal) as a pure reducer
     *.test.js              Vitest tests
   components/              UI only. Components read game state and dispatch actions; they hold no rules.
@@ -46,7 +49,16 @@ src/
 - One innings is 6 balls or 1 wicket. Then roles swap and the second batter chases `first innings + 1`. The chase ends as soon as the target is reached.
 - If the player does not pick before the countdown ends, a random pick is made for them. Timed-out picks are not fed to the AI model and do not count toward its read accuracy.
 - Input: six large buttons in a 3 x 2 grid, each with a finger-count hand icon (SVG) and the digit. Keys `1` to `6` also work. In hand cricket a raised thumb alone means 6.
-- AI: predicts the player's next number from a blend of overall frequency and a first-order Markov model (what the player picked after their previous number), with some random exploration. It bowls its prediction and avoids its prediction when batting. Its read and confidence are shown after each ball; the result screen shows how often it guessed right.
+- The AI's read and confidence are shown after each ball; the result screen shows how often it guessed right.
+
+## The AI opponent (ensemble)
+
+- **Predictors** (`predictors.js`), each a distribution over 1..6 for the player's next pick:
+  1. frequency; 2. first-order Markov; 3. second-order Markov; 4. human-habits prior (rarely repeats, 4 and 6 favoured when batting, +1/-1 moves); 5. pattern detector (repeats, period 2/3 cycles, constant steps in the last 5 picks); 6. second guess (the player avoids the AI's number from last ball).
+- **Weights**: each predictor's score is an exponentially decayed average (`DECAY` 0.8) of the probability it gave the player's actual pick. Weights are scores to the power `SHARPNESS` (3), normalised, so the best recent predictor dominates.
+- **Decisions**: when the AI bowls, it bowls the most likely player pick. When it bats, it picks the number with the highest expected runs, `n * (1 - P(player bowls n))`. With probability `EXPLORE` (0.08) it plays a random wildcard instead.
+- **Memory**: separate histories and scores for when the player bats and when they bowl. Saved to localStorage key `cricngage.ai-memory` after every ball; reset from Settings. Timed-out balls are not learned from. If the model shape changes, bump `MEMORY_VERSION` so old saved data is discarded by `sanitizeModel`.
+- **AI brain panel**: shows the weights, the blended distribution and the predictor that drove the last decision (the one contributing most to the predicted number). It never shows the read for a ball until that ball is revealed.
 
 ---
 

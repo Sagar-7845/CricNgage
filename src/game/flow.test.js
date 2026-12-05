@@ -26,7 +26,7 @@ describe('duelReducer', () => {
     expect(s.reads).toEqual([
       { prediction: 5, confidence: 0.4, actual: 5, correct: true, playerRole: 'bat' },
     ]);
-    expect(s.model.total).toBe(1);
+    expect(s.model.bat.history).toEqual([5]);
   });
 
   it('lets the player change their pick until the countdown ends', () => {
@@ -49,7 +49,8 @@ describe('duelReducer', () => {
     s = runCountdown(s);
     expect(s.lastBall).toMatchObject({ timedOut: true, playerPick: 6, batter: 'ai', runs: 4 });
     expect(s.reads).toEqual([]);
-    expect(s.model.total).toBe(0);
+    expect(s.model.bowl.history).toEqual([]);
+    expect(s.model.bowl.lastAiPick).toBe(4);
   });
 
   it('stops accepting balls when the match is complete', () => {

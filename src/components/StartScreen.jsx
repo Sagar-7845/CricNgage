@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { picksSeen } from '../game/ai.js';
 import { aiTossChoice, firstBatterFrom, toss } from '../game/duel.js';
 import { FlapBoard } from './SplitFlap.jsx';
 
 /** Title, rules and the toss. Calls onStart(firstBatter) when the players walk out. */
-export function StartScreen({ onStart, gamesPlayed }) {
+export function StartScreen({ onStart, model, onOpenSettings }) {
+  const seen = picksSeen(model).total;
   const [tossState, setTossState] = useState(null); // { landed, playerWon, aiChoice? }
   const headingRef = useRef(null);
   const nextRef = useRef(null);
@@ -24,7 +26,12 @@ export function StartScreen({ onStart, gamesPlayed }) {
   return (
     <main className="screen start">
       <header className="start__head">
-        <span className="tape-bar" aria-hidden="true" />
+        <div className="topbar">
+          <span className="tape-bar" aria-hidden="true" />
+          <button type="button" className="btn btn--ghost btn--s" aria-haspopup="dialog" onClick={onOpenSettings}>
+            Settings
+          </button>
+        </div>
         <h1 className="start__title" ref={headingRef} tabIndex={-1}>
           Cric<span>Ngage</span>
         </h1>
@@ -40,7 +47,7 @@ export function StartScreen({ onStart, gamesPlayed }) {
         </ol>
         <p className="rules__note">
           The AI watches every number you pick and tries to read your next one.
-          {gamesPlayed > 0 && ` It remembers your last ${gamesPlayed === 1 ? 'match' : `${gamesPlayed} matches`}.`}
+          {seen > 0 && ` It has already studied ${seen} of your picks on this device.`}
         </p>
       </section>
 
