@@ -5,9 +5,11 @@ A companion web app for friends watching a live cricket match together. It is bu
 ## Status
 
 - **Phase 1 (done): Matchup Duel.** A solo six-ball hand cricket duel against an AI opponent that learns your picks.
+- **Phase 3a (done): Match Room.** Replays a real IPL match (Cricsheet) as a live feed, with a live scoreboard, replay controls, a ball-by-ball ticker, and moments (matchup, quiet spell, innings break) that launch duels.
 - **Phase 1.6 (done): unexploitable AI batting.** Safe/exploit blended batting, an adaptation predictor and a three-in-a-row limit.
 - **Phase 1.5 (done): ensemble AI.** Six predictors weighted by recent accuracy, separate bat and bowl memories persisted in localStorage, an "AI brain" panel and a memory reset in Settings.
-- Later phases (not started) will add multiplayer and watch-along features. Do not build them unless asked.
+- Later phases (not started) will add multiplayer and more watch-along features. Do not build them unless asked.
+- The app opens on the Match Room. The solo duel is reached from there (Solo duel panel, quiet and innings-break moments).
 
 ## Commands
 
@@ -32,7 +34,17 @@ src/
     memoryStore.js         load/save/clear the AI memory in localStorage (storage is injectable)
     flow.js                duel state machine (ready -> countdown -> reveal) as a pure reducer
     *.test.js              Vitest tests
+  match/                   pure match logic for the companion (also unit tested)
+    cricsheet.js           Cricsheet JSON -> match info + ordered, frozen event log
+    feed.js                MatchFeed interface + createReplayFeed (play, pause, 1x/10x/30x)
+    currentMatch.js        which feed the app follows: swap in a live MatchFeed here
+    stats.js               scoreboard, player figures, contest summaries from the log
+    triggers.js            matchup / quiet / innings-break moments, incremental engine
+    compare.js             framed duel vs the real contest
+  data/                    Cricsheet match file + derived head-to-head (see data/README.md)
+  hooks/useMatchFeed.js    subscribe React to a MatchFeed
   components/              UI only. Components read game state and dispatch actions; they hold no rules.
+    room/                  Match Room, contest setup, comparison, live strip
   styles/
     theme.css              THE single source of colours, fonts, spacing and motion tokens
     app.css                component styles. Uses theme variables only.
@@ -51,6 +63,17 @@ src/
 - If the player does not pick before the countdown ends, a random pick is made for them. Timed-out picks are not fed to the AI model and do not count toward its read accuracy.
 - Input: six large buttons in a 3 x 2 grid, each with a finger-count hand icon (SVG) and the digit. Keys `1` to `6` also work. In hand cricket a raised thumb alone means 6.
 - The AI's read and confidence are shown after each ball; the result screen shows how often it guessed right.
+
+## Match Room (phase 3a)
+
+- **Feed**: the UI depends only on the `MatchFeed` interface in `match/feed.js` (`info`, `getSnapshot()` giving `{ events, status }`, `subscribe()`, optional `history`). Events are append-only and frozen. The replay emits one ball every 40 s at 1x (10x, 30x also); innings and match markers arrive with the ball before them. Super overs are ignored.
+- **Labelling**: replays must always be clearly labelled "Replay of a real match". Credit Cricsheet (ODC-By) wherever its data is shown.
+- **Moments** (`match/triggers.js`), computed only from balls already bowled so they work on a live feed:
+  - matchup: at the first ball of a bowler-batter spell, if the leading wicket-taker so far (at least 1 wicket) bowls to the top scorer so far (at least 15 runs), or the bowler has dismissed that batter before (earlier in the log, or in prior IPL matches from the head-to-head file). Once per pairing per innings.
+  - quiet: last 12 legal balls under 10 runs and no wicket; at most once per 12 legal balls.
+  - innings break: end of the first innings.
+- **Contest duels**: a matchup moment opens a framed Matchup Duel (bat as the batter or bowl as the bowler). The result screen compares the batter's duel innings with the real contest, live while the replay runs.
+- The replay keeps running while you are in a duel; a live strip shows the score on other screens.
 
 ## The AI opponent (ensemble)
 
@@ -104,7 +127,7 @@ Never hard-code colours in components or `app.css`; add a token to `theme.css` i
 
 - Generic dashboard styling (KPI cards in grids, soft drop shadows everywhere), purple gradients, glassmorphism and blur.
 - Emoji anywhere in the UI.
-- Team logos and real player photos or names.
+- Team logos and real player photos. Real player and team names are fine when they come from the match data (Match Room, contest duels); never invent them.
 
 ### Accessibility and layout
 

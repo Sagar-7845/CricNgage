@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { readAccuracy } from '../game/ai.js';
 import { OverStrip } from './OverStrip.jsx';
+import { ContestComparison } from './room/ContestComparison.jsx';
 import { FlapBoard } from './SplitFlap.jsx';
 
 function headline(result) {
@@ -24,7 +25,7 @@ function readVerdict(rate, total) {
 }
 
 /** Final result, both innings and the AI's read accuracy. */
-export function ResultScreen({ match, reads, onRematch, onOpenSettings }) {
+export function ResultScreen({ match, reads, onRematch, onOpenSettings, onBack, contest = null }) {
   const headingRef = useRef(null);
   useEffect(() => {
     headingRef.current?.focus();
@@ -60,6 +61,8 @@ export function ResultScreen({ match, reads, onRematch, onOpenSettings }) {
         ))}
       </section>
 
+      {contest && <ContestComparison match={match} {...contest} />}
+
       <section className="panel read" aria-labelledby="read-h">
         <h2 id="read-h" className="panel__title">How well the AI read you</h2>
         <div className="read__big">
@@ -83,6 +86,11 @@ export function ResultScreen({ match, reads, onRematch, onOpenSettings }) {
 
       <div className="result__actions">
         <button type="button" className="btn btn--primary btn--wide" onClick={onRematch}>Rematch</button>
+        {onBack && (
+          <button type="button" className="btn btn--ghost btn--wide" onClick={onBack}>
+            Back to Match Room
+          </button>
+        )}
         <button type="button" className="btn btn--ghost btn--wide" aria-haspopup="dialog" onClick={onOpenSettings}>
           Settings
         </button>

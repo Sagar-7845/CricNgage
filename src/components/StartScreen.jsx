@@ -4,7 +4,7 @@ import { aiTossChoice, firstBatterFrom, toss } from '../game/duel.js';
 import { FlapBoard } from './SplitFlap.jsx';
 
 /** Title, rules and the toss. Calls onStart(firstBatter) when the players walk out. */
-export function StartScreen({ onStart, model, onOpenSettings }) {
+export function StartScreen({ onStart, model, onOpenSettings, onBack }) {
   const seen = picksSeen(model).total;
   const [tossState, setTossState] = useState(null); // { landed, playerWon, aiChoice? }
   const headingRef = useRef(null);
@@ -28,9 +28,16 @@ export function StartScreen({ onStart, model, onOpenSettings }) {
       <header className="start__head">
         <div className="topbar">
           <span className="tape-bar" aria-hidden="true" />
-          <button type="button" className="btn btn--ghost btn--s" aria-haspopup="dialog" onClick={onOpenSettings}>
-            Settings
-          </button>
+          <div className="topbar__actions">
+            {onBack && (
+              <button type="button" className="btn btn--ghost btn--s" onClick={onBack}>
+                Match Room
+              </button>
+            )}
+            <button type="button" className="btn btn--ghost btn--s" aria-haspopup="dialog" onClick={onOpenSettings}>
+              Settings
+            </button>
+          </div>
         </div>
         <h1 className="start__title" ref={headingRef} tabIndex={-1}>
           Cric<span>Ngage</span>

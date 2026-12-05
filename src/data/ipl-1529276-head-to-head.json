@@ -1,0 +1,33 @@
+{
+  "description": "IPL dismissals between players in this match, from Cricsheet matches played before it. Key: \"bowler|batter\".",
+  "source": "Cricsheet IPL archive (https://cricsheet.org), ODC-By 1.0",
+  "matchId": "1529276",
+  "before": "2026-04-23",
+  "matchesScanned": 1201,
+  "dismissals": {
+    "A Kamboj|Q de Kock": 1,
+    "A Kamboj|SE Rutherford": 1,
+    "HH Pandya|RD Gaikwad": 1,
+    "HH Pandya|SV Samson": 2,
+    "JJ Bumrah|Q de Kock": 1,
+    "JJ Bumrah|S Dube": 3,
+    "JJ Bumrah|SA Yadav": 1,
+    "JJ Bumrah|SN Khan": 1,
+    "JJ Bumrah|SV Samson": 2,
+    "MJ Santner|SA Yadav": 2,
+    "MJ Santner|SV Samson": 2,
+    "Mukesh Choudhary|D Brevis": 1,
+    "Noor Ahmad|Naman Dhir": 1,
+    "Noor Ahmad|RD Gaikwad": 1,
+    "Noor Ahmad|S Dube": 1,
+    "Noor Ahmad|SA Yadav": 2,
+    "Noor Ahmad|SV Samson": 2,
+    "Noor Ahmad|Tilak Varma": 1,
+    "SN Thakur|D Brevis": 1,
+    "SN Thakur|Q de Kock": 2,
+    "SN Thakur|SA Yadav": 2,
+    "SN Thakur|SE Rutherford": 1,
+    "SN Thakur|SN Khan": 1,
+    "SN Thakur|SV Samson": 1
+  }
+}

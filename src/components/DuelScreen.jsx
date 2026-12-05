@@ -30,7 +30,11 @@ function announce(ball, match) {
 }
 
 /** The six-ball duel: scoreboard, countdown, split-flap reveal and the over strip. */
-export function DuelScreen({ firstBatter, model, onModelChange, onComplete }) {
+/**
+ * `framing` (optional) turns the duel into a real contest:
+ * { title: 'Bumrah vs Samson', youName, aiName }
+ */
+export function DuelScreen({ firstBatter, model, onModelChange, onComplete, framing = null }) {
   const [state, dispatch] = useReducer(duelReducer, { firstBatter, model }, createDuel);
   const { match, phase, count, playerPick, lastBall } = state;
   const actionRef = useRef(null);
@@ -102,9 +106,9 @@ export function DuelScreen({ firstBatter, model, onModelChange, onComplete }) {
 
       <header className="duel__head">
         <h1 className="duel__title" ref={headingRef} tabIndex={-1}>
-          <span className="tape-tag">Matchup Duel</span>
+          <span className="tape-tag">{framing ? framing.title : 'Matchup Duel'}</span>
           <span className="duel__role">
-            You {playerBats ? 'bat' : 'bowl'}
+            {framing ? `You are ${framing.youName} · ` : ''}you {playerBats ? 'bat' : 'bowl'}
             {match.current === 1 && !complete && ` · target ${getTarget(match)}`}
           </span>
         </h1>
@@ -120,6 +124,7 @@ export function DuelScreen({ firstBatter, model, onModelChange, onComplete }) {
       <section className={`stage${outcome ? ` stage--${outcome.tone}` : ''}`} aria-label="This ball">
         <div className="stage__pick">
           <span className="stage__who">You</span>
+          {framing && <span className="stage__name">{framing.youName}</span>}
           <FlapBoard value={youChar} size="xl" label={showingLast ? `You picked ${lastBall.playerPick}` : 'Your pick hidden'} />
         </div>
 
@@ -135,6 +140,7 @@ export function DuelScreen({ firstBatter, model, onModelChange, onComplete }) {
 
         <div className="stage__pick">
           <span className="stage__who">AI</span>
+          {framing && <span className="stage__name">{framing.aiName}</span>}
           <FlapBoard value={aiChar} size="xl" tone="ai" label={showingLast ? `AI picked ${lastBall.aiPick}` : 'AI pick hidden'} />
         </div>
       </section>
