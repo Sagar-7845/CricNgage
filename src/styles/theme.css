@@ -1,0 +1,60 @@
+/*
+ * Floodlit Gully: the CricNgage design tokens.
+ * This file is the single source of colours, fonts, sizes and motion. See CLAUDE.md.
+ */
+:root {
+  /* Colour */
+  --c-pitch: #0B1410;          /* background: night-pitch green-black */
+  --c-surface: #121F19;        /* cards and panels */
+  --c-surface-raised: #1A2A22; /* buttons and tiles */
+  --c-line: #2A3D33;           /* borders and dividers */
+  --c-cream: #F4EFD9;          /* primary text: floodlight cream */
+  --c-chalk: #9DA69C;          /* secondary text: muted chalk grey */
+  --c-ball: #C8F02E;           /* primary action: tennis-ball yellow-green */
+  --c-ball-ink: #0B1410;       /* text on ball fills */
+  --c-leather: #C2272D;        /* wickets and danger: leather red */
+
+  /* Derived tints (keep in step with the colours above) */
+  --c-chalk-line: rgba(244, 239, 217, 0.07);
+  --c-chalk-line-strong: rgba(244, 239, 217, 0.16);
+  --c-floodlight: rgba(244, 239, 217, 0.10);
+  --c-floodlight-burst: rgba(244, 239, 217, 0.30);
+  --c-ball-glow: rgba(200, 240, 46, 0.28);
+  --c-leather-glow: rgba(194, 39, 45, 0.30);
+  --c-flap-hinge: rgba(11, 20, 16, 0.85);
+
+  /* Type */
+  --font-display: 'Big Shoulders Display', 'Arial Narrow', Impact, sans-serif;
+  --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Size */
+  --tap-min: 48px;
+  --radius-s: 6px;
+  --radius-m: 10px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --content-max: 520px;
+
+  /* Signature patterns */
+  --tape-stripe: repeating-linear-gradient(
+    135deg,
+    var(--c-ball) 0 7px,
+    var(--c-pitch) 7px 14px
+  );
+  --tape-stripe-leather: repeating-linear-gradient(
+    135deg,
+    var(--c-leather) 0 7px,
+    var(--c-pitch) 7px 14px
+  );
+
+  /* Motion */
+  --dur-flip: 140ms;
+  --dur-pulse: 1500ms;
+  --ease-flip-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-flip-out: cubic-bezier(0, 0.55, 0.45, 1);
+  --focus-ring: 0 0 0 3px var(--c-pitch), 0 0 0 6px var(--c-ball);
+}
