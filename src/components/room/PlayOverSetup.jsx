@@ -170,10 +170,14 @@ export function PlayOverSetup({ moment, team, events, hist, onStart, onBack }) {
         <ChallengePanel ch={ch} setCh={setCh} hist={hist} batter={batter} opponent={opponent} onCancel={() => setCh(null)} />
       )}
 
-      <section className="panel" aria-label="Start">
-        {!ch && (
+      {!ch && (
+        <section className="panel" aria-labelledby="offer-h">
+          <h2 id="offer-h" className="panel__title">Challenge your opponent</h2>
+          <p className="rules__note">
+            Make a bet before the first ball: {role === 'batter' ? `claim ${batter} will score at least N runs this over` : `say ${batter} will score fewer than N runs this over`}. Your opponent accepts or counters once. If the claim holds, you win points; the rarer the claim, the more points.
+          </p>
           <fieldset className="opponent">
-            <legend>Challenge with</legend>
+            <legend>Opponent</legend>
             <label>
               <input type="radio" name="responder" checked={responder === 'ai'} onChange={() => setResponder('ai')} /> The AI (solo)
             </label>
@@ -181,24 +185,21 @@ export function PlayOverSetup({ moment, team, events, hist, onStart, onBack }) {
               <input type="radio" name="responder" checked={responder === 'friend'} onChange={() => setResponder('friend')} /> A friend (pass the phone)
             </label>
           </fieldset>
-        )}
+          <button type="button" className="btn btn--primary btn--wide" onClick={() => setCh(createChallenge({ role, balls, responder }))}>
+            Make a challenge
+          </button>
+        </section>
+      )}
+
+      <section className="panel" aria-label="Start">
         <button
           type="button"
-          className="btn btn--primary btn--wide"
+          className={`btn btn--wide ${ch?.stage === 'accepted' ? 'btn--primary' : 'btn--ghost'}`}
           disabled={negotiating}
           onClick={() => onStart({ challenge: ch?.stage === 'accepted' ? ch : null })}
         >
-          Play the over
+          {ch?.stage === 'accepted' ? 'Play the over for the claim' : 'Just play the over'}
         </button>
-        {!ch && (
-          <button
-            type="button"
-            className="btn btn--ghost btn--wide"
-            onClick={() => setCh(createChallenge({ role, balls, responder }))}
-          >
-            Challenge
-          </button>
-        )}
         <button type="button" className="btn btn--ghost btn--wide" onClick={onBack}>
           Back to Match Room
         </button>
