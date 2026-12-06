@@ -22,7 +22,7 @@ function verdictCopy(role, verdict, duel, real, names) {
 }
 
 /** Verdict on a played over, waiting for the real over to finish if it has not. */
-export function OverResult({ duelMatch, moment, role, events, feed, status, challenge, claimResult, points, onAgain, onBack }) {
+export function OverResult({ duelMatch, moment, role, events, feed, status, challenge, claimResult, points, pointsNote, onAgain, onBack }) {
   const headingRef = useRef(null);
   useEffect(() => {
     headingRef.current?.focus();
@@ -33,7 +33,7 @@ export function OverResult({ duelMatch, moment, role, events, feed, status, chal
   const batter = shortName(moment.batter);
   const bowler = shortName(moment.bowler);
   const youName = role === 'batter' ? batter : bowler;
-  const opponent = challenge?.responder === 'friend' ? 'Your friend' : 'The AI';
+  const opponent = challenge?.opponentName ?? (challenge?.responder === 'friend' ? 'Your friend' : 'The AI');
   const verdict = real.finished ? settleOver(role, duel, real) : null;
 
   let title;
@@ -81,7 +81,7 @@ export function OverResult({ duelMatch, moment, role, events, feed, status, chal
             <strong>{claimResult.points}</strong> points.
           </p>
           <p className="rules__note">
-            Points so far: You {points.you} &middot; Opponent {points.opponent}
+            {pointsNote ?? `Points so far: You ${points.you} · Opponent ${points.opponent}`}
           </p>
         </section>
       )}

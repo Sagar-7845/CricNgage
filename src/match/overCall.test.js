@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import data from '../data/ipl-next-over.json';
 import {
-  WINDOW_SECONDS, answers, callPoints, callReducer, callSummary, createCallState, overOutcome, probabilities, settleCalls, verdictView,
+  WINDOW_SECONDS, answers, callPoints, callReducer, callSummary, createCallState, overOutcome, probabilities, settleCalls, tallyCalls, verdictView,
 } from './overCall.js';
 
 // Small hand-made dataset: 100 overs.
@@ -235,5 +235,41 @@ describe('display helpers', () => {
   it('never uses the word bet in any option or title', () => {
     const words = JSON.stringify(callSummary({ runs: 'low', wicket: 'yes', boundary: 'yes' }, tinyProbs));
     expect(words.toLowerCase()).not.toMatch(/bet/);
+  });
+});
+
+describe('room calls', () => {
+  it('tallies how many players got each question right, counting only those who called it', () => {
+    const outcome = { runs: 7, wicket: true, boundary: false };
+    const t = tallyCalls(
+      {
+        a: { runs: 'mid', wicket: 'yes', boundary: 'yes' },
+        b: { runs: 'low', wicket: 'yes' },
+        c: { boundary: 'no' },
+        d: {},
+      },
+      outcome,
+    );
+    expect(t.runs).toEqual({ right: 1, total: 2 });
+    expect(t.wicket).toEqual({ right: 2, total: 2 });
+    expect(t.boundary).toEqual({ right: 1, total: 2 });
+  });
+  it('puts the crowd on each verdict row', () => {
+    seq = 0;
+    const events = [...fullOver(1, 0)];
+    let s = callReducer(createCallState(), input(events));
+    s = callReducer(s, { type: 'choose', category: 'wicket', choice: 'no' });
+    events.push(...fullOver(1, 1));
+    s = callReducer(s, input(events));
+    const crowd = tallyCalls({ me: { wicket: 'no' }, x: { wicket: 'yes' } }, { runs: 6, wicket: false, boundary: true });
+    const v = verdictView(s.history[0], crowd);
+    expect(v.rows[0].crowd).toEqual({ right: 1, total: 2 });
+    expect(verdictView(s.history[0]).rows[0].crowd).toBeNull();
+  });
+  it('opens no window for a moment that is already past (joining late)', () => {
+    seq = 0;
+    const s = callReducer(createCallState(), input(fullOver(1, 0), { fresh: false }));
+    expect(s.window).toBeNull();
+    expect(s.skipped).toBeNull();
   });
 });

@@ -110,7 +110,7 @@ function MomentCard({ moment, primary, team, events, onAct, onDismiss }) {
 }
 
 /** Home screen: live scoreboard, replay controls, ticker, moments and the solo duel. */
-export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, moments, onMoment, onDismiss, onSolo, onOpenSettings, announce, calls, callProbs }) {
+export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, moments, onMoment, onDismiss, onSolo, onOpenSettings, announce, calls, callProbs, roomPanel = null, roomsPanel = null, showCallsLog = true }) {
   const headingRef = useRef(null);
   useEffect(() => {
     headingRef.current?.focus();
@@ -130,8 +130,10 @@ export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, 
       <p className="backing" data-team={teamSlug(team)}>
         <span className="team-dot" aria-hidden="true" />
         <span>You back <strong>{teamCode(team)}</strong></span>
-        <button type="button" className="backing__change" onClick={onChangeTeam}>Change</button>
+        {onChangeTeam && <button type="button" className="backing__change" onClick={onChangeTeam}>Change</button>}
       </p>
+
+      {roomPanel}
 
       <div className="replay-banner">
         <span className="replay-banner__tag">Replay of a real match</span>
@@ -169,7 +171,9 @@ export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, 
         </div>
       </section>
 
-      {callProbs && <CallsLog calls={calls} />}
+      {roomsPanel}
+
+      {callProbs && showCallsLog && <CallsLog calls={calls} />}
 
       <p className="room__credit">
         Ball-by-ball data from <a href="https://cricsheet.org" target="_blank" rel="noreferrer">Cricsheet</a>, ODC-By 1.0.

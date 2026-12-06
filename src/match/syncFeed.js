@@ -1,0 +1,85 @@
+// A MatchFeed that follows the room's shared replay clock (see rooms/syncReplay.js): everyone in
+// a room sees the same ball at the same moment. Only the host's controls write to the room.
+import { controlReplay, initialReplay, nextStepAt, positionAt, reachedAt } from '../rooms/syncReplay.js';
+
+/**
+ * @param parsed from parseCricsheet
+ * @param {{ serverNow: () => number, write: (state) => void, history?, overHistogram?, overOutcomes?, timers? }} options
+ *   serverNow: the room's server clock (device time plus the server offset)
+ *   write: publish a new replay state (the host's controls call it)
+ */
+export function createSyncedFeed(parsed, { serverNow, write, history = null, overHistogram = null, overOutcomes = null, timers = globalThis }) {
+  const source = parsed.events;
+  let replay = initialReplay();
+  let canControl = false;
+  let position = 0;
+  let events = [];
+  let timer = null;
+  let snapshot = makeSnapshot();
+  const listeners = new Set();
+
+  function makeSnapshot() {
+    return {
+      events,
+      status: { playing: replay.playing && position < source.length, speed: replay.speed, position, total: source.length, finished: position >= source.length, canControl },
+    };
+  }
+
+  function emit() {
+    snapshot = makeSnapshot();
+    for (const l of [...listeners]) l();
+  }
+
+  /** Work out where the room is now; publish only if something visible changed. */
+  function refresh(force = false) {
+    const next = positionAt(source, replay, serverNow());
+    if (next !== position || force) {
+      if (next !== position) events = source.slice(0, next);
+      position = next;
+      emit();
+    }
+    schedule();
+  }
+
+  function schedule() {
+    if (timer !== null) timers.clearTimeout(timer);
+    timer = null;
+    const now = serverNow();
+    const due = nextStepAt(source, replay, now);
+    if (due !== null) timer = timers.setTimeout(() => refresh(), Math.max(0, due - now) + 5);
+  }
+
+  return {
+    kind: 'room',
+    info: parsed.info,
+    history,
+    overHistogram,
+    overOutcomes,
+    getSnapshot: () => snapshot,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    /** The room's replay state changed (from the database). */
+    setReplay(next) {
+      replay = next ?? initialReplay();
+      refresh(true);
+    },
+    setCanControl(value) {
+      if (value === canControl) return;
+      canControl = value;
+      emit();
+    },
+    play: () => canControl && write(controlReplay(source, replay, { type: 'play' }, serverNow())),
+    pause: () => canControl && write(controlReplay(source, replay, { type: 'pause' }, serverNow())),
+    setSpeed: (speed) => canControl && write(controlReplay(source, replay, { type: 'speed', speed }, serverNow())),
+    /** Server time at which the log reached `count` events (when that event was shown), or null. */
+    emittedAt: (count) => reachedAt(source, replay, count),
+    serverNow,
+    /** Stop the timer. Listeners stay, so the feed survives a React effect re-run. */
+    dispose() {
+      if (timer !== null) timers.clearTimeout(timer);
+      timer = null;
+    },
+  };
+}

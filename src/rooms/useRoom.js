@@ -1,0 +1,156 @@
+// React glue for one room: subscribes to the database, keeps the shared replay feed in step,
+// handles host hand-over and exposes the room's state and actions. No game rules in here.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createRoomFeed } from '../match/currentMatch.js';
+import { useMatchFeed } from '../hooks/useMatchFeed.js';
+import { ballLabel, checkRate, prepareMessage, systemCards, visibleMessages } from './chat.js';
+import { getRoomsDb } from './firebase.js';
+import { groupByTeam, memberList, shouldClaimHost } from './members.js';
+import * as api from './roomApi.js';
+import { aggregate, awardKey } from './scores.js';
+
+const HOST_GRACE_MS = 4000;
+const CARD_FRESH_MS = 15000;
+
+export function useRoom({ code, identity, team }) {
+  const db = getRoomsDb();
+  const me = identity.id;
+  const [room, setRoom] = useState({ status: 'connecting', meta: null, members: {}, presence: {}, scores: {}, chat: {}, calls: {}, challenges: {}, error: null });
+  const offset = useRef(0);
+  const lastSent = useRef(0);
+  const lastReplay = useRef(null);
+  const [feed] = useState(() => createRoomFeed({ serverNow: () => Date.now() + offset.current, write: (s) => api.writeReplay(db, code, s) }));
+  const { events } = useMatchFeed(feed);
+
+  // Subscribe to the room.
+  useEffect(() => {
+    const patch = (key) => (value) => setRoom((r) => ({ ...r, [key]: value ?? (key === 'meta' ? null : {}) }));
+    const offs = [
+      api.watchServerOffset(db, (o) => {
+        offset.current = o;
+        feed.setReplay(lastReplay.current);
+      }),
+      api.keepPresence(db, code, me),
+      api.subscribeRoom(db, code, {
+        meta: (m) => setRoom((r) => ({ ...r, meta: m, status: m ? 'ready' : 'not-found' })),
+        replay: (v) => {
+          lastReplay.current = v;
+          feed.setReplay(v);
+        },
+        members: patch('members'),
+        presence: patch('presence'),
+        scores: patch('scores'),
+        chat: patch('chat'),
+        calls: patch('calls'),
+        challenges: patch('challenges'),
+        error: (err) => setRoom((r) => ({ ...r, status: 'error', error: err?.message ?? 'Could not reach the room.' })),
+      }),
+    ];
+    // A refresh keeps you in the room: write your member entry again.
+    api.joinRoom(db, code, identity, team).catch(() => {});
+    return () => {
+      offs.forEach((off) => (typeof off === 'function' ? off() : null));
+      feed.dispose();
+    };
+  }, [db, code, me, identity, team, feed]);
+
+  const members = useMemo(() => memberList(room.members, room.presence), [room.members, room.presence]);
+  const hostId = room.meta?.hostId ?? null;
+  const isHost = hostId === me;
+  const teams = feed.info.teams;
+  const groups = useMemo(() => groupByTeam(members, teams), [members, teams]);
+  const standings = useMemo(() => aggregate(room.scores, members, teams), [room.scores, members, teams]);
+  const messages = useMemo(() => visibleMessages(room.chat), [room.chat]);
+
+  useEffect(() => feed.setCanControl(isHost), [feed, isHost]);
+
+  // If the host has gone, the member who would take over claims it (after a short grace).
+  useEffect(() => {
+    if (!hostId || !shouldClaimHost(members, hostId, me)) return undefined;
+    const t = setTimeout(() => api.claimHost(db, code, hostId, me).catch(() => {}), HOST_GRACE_MS);
+    return () => clearTimeout(t);
+  }, [db, code, hostId, members, me]);
+
+  // The host posts a small card for each wicket, six or review as it happens (not for the backlog).
+  const seen = useRef(null);
+  useEffect(() => {
+    if (seen.current === null) {
+      seen.current = events.length;
+      return;
+    }
+    const fresh = events.slice(seen.current);
+    seen.current = events.length;
+    if (!isHost || fresh.length === 0) return;
+    for (const c of systemCards(fresh)) {
+      const when = feed.emittedAt(c.seq + 1) ?? feed.serverNow();
+      if (feed.serverNow() - when > CARD_FRESH_MS) continue;
+      api.postCard(db, code, c.key, { tone: c.tone, text: c.text, label: c.label, ts: when }).catch(() => {});
+    }
+  }, [events, isHost, db, code, feed]);
+
+  const send = useCallback(
+    (text, { reaction = false } = {}) => {
+      const prepared = reaction ? { ok: true, text } : prepareMessage(text);
+      if (!prepared.ok) return prepared;
+      const rate = checkRate(lastSent.current, Date.now());
+      if (!rate.ok) return { ok: false, reason: 'slow', waitMs: rate.waitMs };
+      lastSent.current = Date.now();
+      api.sendChat(db, code, {
+        kind: reaction ? 'reaction' : 'user',
+        pid: me,
+        nickname: identity.nickname,
+        team,
+        text: prepared.text,
+        label: ballLabel(feed.getSnapshot().events),
+      }).catch(() => {});
+      return { ok: true };
+    },
+    [db, code, me, identity.nickname, team, feed],
+  );
+
+  /** Points for this player, once per key, with a small card in the chat. */
+  const awardPoints = useCallback(
+    (source, ref, points, label, { winnerId = me, card = null } = {}) => {
+      if (points <= 0) return;
+      const key = awardKey(source, ref, winnerId);
+      api.award(db, code, winnerId, key, { points, source, label, at: feed.serverNow() }).catch(() => {});
+      if (card) api.postCard(db, code, `g${key}`, { tone: 'game', text: card, label: ballLabel(feed.getSnapshot().events), ts: feed.serverNow() }).catch(() => {});
+    },
+    [db, code, me, feed],
+  );
+
+  const leave = useCallback(async () => {
+    await api.leaveRoom(db, code, me).catch(() => {});
+  }, [db, code, me]);
+
+  return {
+    code,
+    me,
+    team,
+    identity,
+    feed,
+    status: room.status,
+    error: room.error,
+    members,
+    groups,
+    hostId,
+    isHost,
+    standings,
+    messages,
+    send,
+    awardPoints,
+    leave,
+    calls: room.calls,
+    challenges: room.challenges,
+    writeCalls: (overId, calls) => api.writeCalls(db, code, overId, me, calls).catch(() => {}),
+    challengeApi: {
+      newId: () => api.challengeId(db, code),
+      propose: (ch) => api.proposeChallenge(db, code, ch),
+      act: (id, action) => api.actOnChallenge(db, code, id, action, me),
+      commit: (cid, k, hash) => api.commitPick(db, code, cid, k, me, hash),
+      reveal: (cid, k, reveal) => api.revealPick(db, code, cid, k, me, reveal),
+      revealFor: (cid, k, id, reveal) => api.revealPick(db, code, cid, k, id, reveal),
+      takeover: (cid, id) => api.markTakeover(db, code, cid, id),
+    },
+  };
+}

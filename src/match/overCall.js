@@ -143,13 +143,31 @@ export function callSummary(calls, probs) {
   }));
 }
 
-/** A settled history entry as a generic verdict: rows won or lost, and the total for the over. */
-export function verdictView(entry) {
+/**
+ * How the room did on each question: calls = { [playerId]: { runs?, wicket?, boundary? } } for one over.
+ * Counts only the people who called that question.
+ * @returns {Record<string, { right: number, total: number }>}
+ */
+export function tallyCalls(calls = {}, outcome) {
+  const right = answers(outcome);
+  const tally = Object.fromEntries(CATEGORIES.map((c) => [c.id, { right: 0, total: 0 }]));
+  for (const mine of Object.values(calls)) {
+    for (const cat of CATEGORIES) {
+      if (!mine?.[cat.id]) continue;
+      tally[cat.id].total += 1;
+      if (mine[cat.id] === right[cat.id]) tally[cat.id].right += 1;
+    }
+  }
+  return tally;
+}
+
+/** A settled history entry as a generic verdict: rows won or lost, and the total for the over. `tally` (optional) adds how many in the room were right. */
+export function verdictView(entry, tally = null) {
   return {
     id: entry.id,
     title: `Over ${entry.over + 1} calls`,
     subtitle: `The over went for ${entry.runs}`,
-    rows: entry.verdicts.map((v) => ({ key: v.category, label: v.label, text: v.text, won: v.correct, points: v.points })),
+    rows: entry.verdicts.map((v) => ({ key: v.category, label: v.label, text: v.text, won: v.correct, points: v.points, crowd: tally?.[v.category] ?? null })),
     total: entry.points,
     anyWon: entry.verdicts.some((v) => v.correct),
   };
@@ -188,10 +206,12 @@ function settlePending(state, events, probs, only) {
 /**
  * Advance the call engine over every event not yet seen.
  * @param {object} state from createCallState
- * @param {{ events: Array, probs: object, now: number, maxOvers: number, blocked: boolean }} input
- *   `blocked`: a Play the over duel is in progress, so no window opens (a prompt shows instead)
+ * @param {{ events: Array, probs: object, now: number, maxOvers: number, blocked: boolean, fresh?: boolean }} input
+ *   `blocked`: a duel is in progress, so no window opens (a prompt shows instead)
+ *   `now`: when the over ended (a room passes the shared replay time so every phone agrees)
+ *   `fresh` false: that moment is already past (someone joining late), so no window opens
  */
-export function stepCalls(state, { events, probs, now, maxOvers, blocked }) {
+export function stepCalls(state, { events, probs, now, maxOvers, blocked, fresh = true }) {
   let s = state;
   const legalByOver = new Map();
   // Rebuild legal counts for overs touched by new events from the whole log (cheap: one pass).
@@ -211,7 +231,9 @@ export function stepCalls(state, { events, probs, now, maxOvers, blocked }) {
         const innEnds = next && (next.type === 'innings-end' || next.type === 'match-end');
         if (!innEnds && e.over + 1 < maxOvers) {
           s = lock(s); // any earlier unlocked window ends here
-          s = blocked
+          s = !fresh
+            ? s
+            : blocked
             ? { ...s, skipped: { id: idFor(e.innings, e.over + 1), innings: e.innings, over: e.over + 1 } }
             : { ...s, skipped: null, window: { id: idFor(e.innings, e.over + 1), innings: e.innings, over: e.over + 1, openedAt: now, seconds: WINDOW_SECONDS, calls: {} } };
         }

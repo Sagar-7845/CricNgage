@@ -3,7 +3,7 @@
 //
 // Event types (each has a `seq`, its 0-based position in the log):
 //   innings-start  { innings, battingTeam, bowlingTeam, target }
-//   ball           { innings, over, label, bowler, batter, nonStriker, runs, extras, legal, wickets }
+//   ball           { innings, over, label, bowler, batter, nonStriker, runs, extras, legal, wickets, review }
 //   innings-end    { innings, battingTeam, runs, wickets, legalBalls }
 //   match-end      { result }
 // Super overs are left out: the companion follows the regulation match only.
@@ -87,6 +87,7 @@ export function parseCricsheet(json) {
           extras,
           legal,
           wickets: ws,
+          review: d.review ? { by: d.review.by, decision: d.review.decision, umpiresCall: Boolean(d.review.umpires_call) } : null,
         });
         if (legal) {
           legalInOver += 1;

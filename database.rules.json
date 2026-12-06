@@ -1,0 +1,30 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$code": {
+        ".read": true,
+        ".write": true,
+        "chat": {
+          ".indexOn": ["ts"],
+          "$message": {
+            ".validate": "newData.hasChildren(['kind', 'text', 'ts']) && newData.child('kind').isString() && newData.child('text').isString() && newData.child('text').val().length <= 300 && newData.child('ts').isNumber()"
+          }
+        },
+        "members": {
+          "$id": {
+            ".validate": "newData.hasChildren(['nickname', 'team']) && newData.child('nickname').isString() && newData.child('nickname').val().length <= 20"
+          }
+        },
+        "scores": {
+          "$id": {
+            "$award": {
+              ".validate": "newData.hasChildren(['points', 'source']) && newData.child('points').isNumber() && newData.child('points').val() >= 0"
+            }
+          }
+        }
+      }
+    }
+  }
+}

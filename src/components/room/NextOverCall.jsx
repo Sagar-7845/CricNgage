@@ -59,9 +59,9 @@ export function LockedCallsChip({ calls, probs }) {
 }
 
 /** Recent calls and session points, tucked away in a collapsible section. */
-export function CallsLog({ calls }) {
+export function CallsLog({ calls, open = false }) {
   return (
-    <details className="calls-log">
+    <details className="calls-log" open={open || undefined}>
       <summary>
         <span>Calls</span>
         <span className="calls-log__total">

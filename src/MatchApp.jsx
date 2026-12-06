@@ -1,0 +1,434 @@
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { clearModel, loadModel, saveModel } from './game/memoryStore.js';
+import { addPoints, settleClaim } from './match/challenge.js';
+import { shortName } from './match/cricsheet.js';
+import { createCurrentFeed } from './match/currentMatch.js';
+import { WINDOW_SECONDS, callReducer, createCallState, overOutcome, probabilities, tallyCalls, verdictView } from './match/overCall.js';
+import { batterSide, overInnings, realOver, roleFor, settleOver } from './match/over.js';
+import { loadPoints, loadTeam, savePoints, saveTeam } from './match/preferences.js';
+import { scoreboard } from './match/stats.js';
+import { createTriggerState, stepTriggers } from './match/triggers.js';
+import { useMatchFeed } from './hooks/useMatchFeed.js';
+import { DuelScreen } from './components/DuelScreen.jsx';
+import { ResultScreen } from './components/ResultScreen.jsx';
+import { SettingsSheet } from './components/SettingsSheet.jsx';
+import { StartScreen } from './components/StartScreen.jsx';
+import { LiveStrip } from './components/room/LiveStrip.jsx';
+import { MatchRoom } from './components/room/MatchRoom.jsx';
+import { CallVerdict } from './components/call/CallVerdict.jsx';
+import { CallPrompt, NextOverCallSheet } from './components/room/NextOverCall.jsx';
+import { OverResult } from './components/room/OverResult.jsx';
+import { PlayOverSetup } from './components/room/PlayOverSetup.jsx';
+import { TeamPicker } from './components/room/TeamPicker.jsx';
+import { CallsLog } from './components/room/NextOverCall.jsx';
+import { createRoomChallenge, roleIn, settleRoomChallenge } from './rooms/roomChallenge.js';
+import { overPoints } from './rooms/scores.js';
+import { unreadCount } from './rooms/chat.js';
+import { ChatTab } from './components/rooms/ChatTab.jsx';
+import { ChallengeSheet, pendingChallenge } from './components/rooms/ChallengeSheet.jsx';
+import { FinalStandings, LeaderboardTab } from './components/rooms/LeaderboardTab.jsx';
+import { RoomDuelScreen } from './components/rooms/RoomDuelScreen.jsx';
+import { RoomPanel } from './components/rooms/RoomPanel.jsx';
+import { RoomsPanel } from './components/rooms/RoomEntry.jsx';
+import { TabBar } from './components/rooms/TabBar.jsx';
+import { contestTitle, momentCopy } from './components/room/moments.js';
+
+const VISIBLE_MOMENTS = 3;
+
+/**
+ * The match companion. `session` is null when playing solo; in a room it is the room (see
+ * rooms/useRoom.js) and the feed, team and points all come from it. `rooms` carries the
+ * create, join and leave actions from the app root.
+ */
+export default function MatchApp({ session = null, rooms }) {
+  // The match being followed. It keeps running while you play a duel.
+  const [feed] = useState(() => session?.feed ?? createCurrentFeed());
+  const { events, status } = useMatchFeed(feed);
+  const sb = useMemo(() => scoreboard(events, feed.info), [events, feed]);
+
+  // The team you back decides your role in "Play the over". Remembered.
+  const [soloTeam, setTeam] = useState(() => loadTeam(feed.info.teams));
+  const team = session ? session.team : soloTeam;
+  const chooseTeam = (t) => {
+    saveTeam(t);
+    setTeam(t);
+  };
+
+  // Challenge points: running tally for you and your opponent, remembered.
+  const [points, setPoints] = useState(() => loadPoints());
+
+  // Moments: the trigger engine sees each new event once.
+  const [triggers, setTriggers] = useState(() => ({ state: createTriggerState(), moments: [] }));
+  const [dismissed, setDismissed] = useState([]);
+  useEffect(() => {
+    setTriggers((t) => {
+      const r = stepTriggers(t.state, events, feed.history);
+      return r.fired.length === 0 && r.state.processed === t.state.processed
+        ? t
+        : { state: r.state, moments: [...t.moments, ...r.fired] };
+    });
+  }, [events, feed]);
+  const visibleMoments = triggers.moments
+    .filter((m) => !dismissed.includes(m.id))
+    .slice(-VISIBLE_MOMENTS)
+    .reverse();
+  const newest = triggers.moments.at(-1);
+  const announce = newest ? `New moment: ${momentCopy(newest, { team }).title}` : '';
+
+  const [screen, setScreen] = useState({ name: 'room' });
+
+  // Next Over Call: a window opens at the end of each over, unless a Play the over duel is on.
+  const callProbs = useMemo(() => (feed.overOutcomes ? probabilities(feed.overOutcomes) : null), [feed]);
+  const [calls, dispatchCalls] = useReducer(callReducer, undefined, createCallState);
+  // No call window or verdict pop-up while a duel is on: they would cut across the picks.
+  const overDuelOn = screen.name === 'duel' || screen.name === 'room-duel';
+  const blockedRef = useRef(false);
+  blockedRef.current = overDuelOn;
+  useEffect(() => {
+    if (!callProbs) return;
+    // In a room the window opens at the shared moment the over ended, so every phone agrees.
+    let now = Date.now();
+    if (session) {
+      const emitted = feed.emittedAt(events.length);
+      if (emitted !== null) now = emitted - (feed.serverNow() - Date.now());
+    }
+    const fresh = Date.now() - now < (WINDOW_SECONDS - 2) * 1000;
+    dispatchCalls({ type: 'events', events, probs: callProbs, now, maxOvers: feed.info.overs, blocked: blockedRef.current, fresh });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [events, feed, callProbs]);
+  useEffect(() => {
+    if (!overDuelOn) dispatchCalls({ type: 'clear-skipped' });
+  }, [overDuelOn]);
+  // The call is only fair at a pace you can follow: drop to 1x when a window opens.
+  const windowId = calls.window?.id;
+  useEffect(() => {
+    if (windowId && feed.setSpeed) feed.setSpeed(1); // in a room only the host's call counts
+  }, [windowId, feed]);
+
+  // In a room: share your locked calls, and put what you earn on the room leaderboard.
+  const written = useRef(new Set());
+  useEffect(() => {
+    if (!session) return;
+    for (const p of calls.pending) {
+      if (written.current.has(p.id)) continue;
+      written.current.add(p.id);
+      session.writeCalls(p.id, p.calls);
+    }
+  }, [calls.pending, session]);
+  const awardedCalls = useRef(new Set());
+  useEffect(() => {
+    if (!session) return;
+    for (const h of calls.history) {
+      if (awardedCalls.current.has(h.id)) continue;
+      awardedCalls.current.add(h.id);
+      session.awardPoints('call', h.id, h.points, `Over ${h.over + 1} calls`);
+    }
+  }, [calls.history, session]);
+  const chooseCall = useCallback((categoryId, choice) => dispatchCalls({ type: 'choose', category: categoryId, choice }), []);
+  const expireCall = useCallback(() => dispatchCalls({ type: 'expire' }), []);
+  const lockCalls = useCallback(() => dispatchCalls({ type: 'lock' }), []);
+
+  // Verdict pop-up: shown once for each settled over, never during a duel.
+  const [verdictSeen, setVerdictSeen] = useState(null);
+  const latest = calls.history[0];
+  const crowd = session && latest ? tallyCalls(session.calls[latest.id], overOutcome(events, latest.innings, latest.over)) : null;
+  const verdict = latest && latest.id !== verdictSeen && !overDuelOn ? verdictView(latest, crowd) : null;
+  const dismissVerdict = useCallback(() => setVerdictSeen(latest?.id ?? null), [latest]);
+  // The AI's memory of the player, persisted in localStorage after every ball.
+  const [model, setModel] = useState(() => loadModel());
+  const [duelId, setDuelId] = useState(0);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  useEffect(() => {
+    saveModel(model);
+  }, [model]);
+
+  const openSettings = () => setSettingsOpen(true);
+  const toRoom = () => setScreen({ name: 'room' });
+  const startFriendly = (firstBatter) => {
+    setDuelId((n) => n + 1);
+    setScreen({ name: 'duel', firstBatter });
+  };
+
+  function onMoment(m) {
+    if (m.type === 'matchup') setScreen({ name: 'setup', moment: m });
+    else setScreen({ name: 'solo' });
+  }
+
+  /** Start the over duel: your role follows your team; the duel lasts the balls left in the real over. */
+  function startOver(moment, challenge) {
+    const role = roleFor(team, moment);
+    const batter = shortName(moment.batter);
+    const bowler = shortName(moment.bowler);
+    setDuelId((n) => n + 1);
+    setScreen({
+      name: 'duel',
+      firstBatter: batterSide(role),
+      over: {
+        key: `${moment.id}_${duelId + 1}`,
+        moment,
+        role,
+        challenge,
+        framing: {
+          title: contestTitle(moment),
+          youName: role === 'batter' ? batter : bowler,
+          aiName: role === 'batter' ? bowler : batter,
+        },
+      },
+    });
+  }
+
+  /** The duel is over: settle any agreed claim and award its points once. */
+  function finishOver({ match }) {
+    const { moment, role, challenge, key } = screen.over;
+    let claimResult = null;
+    if (challenge) {
+      claimResult = settleClaim({
+        hist: feed.overHistogram,
+        kind: challenge.kind,
+        n: challenge.final,
+        balls: challenge.balls,
+        runs: overInnings(match).runs,
+      });
+      if (session) {
+        // In a room the winner's points go on the room leaderboard (the AI has no entry).
+        if (claimResult.winner === 'you') {
+          session.awardPoints('challenge', key, claimResult.points, 'Challenge vs the AI', { card: `${session.identity.nickname} beat the AI in a challenge (+${claimResult.points})` });
+        }
+      } else {
+        const next = addPoints(points, claimResult.winner, claimResult.points);
+        setPoints(next);
+        savePoints(next);
+      }
+    }
+    setScreen({ name: 'over-result', match, moment, role, challenge, claimResult, key });
+  }
+
+  // A two-player challenge duel is over: settle the claim; every phone credits the winner once.
+  function settleRoomDuel(ch, ds) {
+    const runs = overInnings(ds.match).runs;
+    const r = settleRoomChallenge(ch, feed.overHistogram, runs);
+    const winnerName = r.winnerId === ch.from ? ch.fromName : ch.toName;
+    const loserName = r.winnerId === ch.from ? ch.toName : ch.fromName;
+    session.awardPoints('challenge', ch.id, r.points, `Challenge vs ${loserName}`, {
+      winnerId: r.winnerId,
+      card: `${winnerName} won the challenge against ${loserName} (+${r.points})`,
+    });
+    return r;
+  }
+
+  function finishRoomDuel(ch, ds) {
+    const r = settleRoomChallenge(ch, feed.overHistogram, overInnings(ds.match).runs);
+    const meId = session.me;
+    const opponentName = meId === ch.from ? ch.toName : ch.fromName;
+    setScreen({
+      name: 'over-result',
+      match: ds.match,
+      moment: ch.moment,
+      role: roleIn(ch, meId),
+      challenge: { kind: ch.kind, final: ch.final, balls: ch.balls, opponentName },
+      claimResult: { met: r.met, winner: r.winnerId === meId ? 'you' : 'opponent', share: r.share, points: r.points },
+      key: `${ch.id}`,
+    });
+  }
+
+  // Play the over in a room: your verdict against the real over earns points, once.
+  const awardedOvers = useRef(new Set());
+  useEffect(() => {
+    if (!session || screen.name !== 'over-result' || awardedOvers.current.has(screen.key)) return;
+    const real = realOver(events, screen.moment);
+    if (!real.finished) return;
+    awardedOvers.current.add(screen.key);
+    const { result } = settleOver(screen.role, overInnings(screen.match), real);
+    session.awardPoints('over', screen.key, overPoints(result), `Play the over: ${shortName(screen.moment.bowler)} vs ${shortName(screen.moment.batter)}`, {
+      card: `${session.identity.nickname} ${result === 'win' ? 'beat' : 'matched'} the real over (+${overPoints(result)})`,
+    });
+  }, [events, screen, session]);
+
+  // Room challenges: sending one, answering one, and which one needs you now.
+  const [dismissedChallenges, setDismissedChallenges] = useState([]);
+  const playingId = screen.name === 'room-duel' ? screen.cid : null;
+  const pending = session ? pendingChallenge(session.challenges, session.me, dismissedChallenges, playingId) : null;
+  const dismissChallenge = () => pending && setDismissedChallenges((d) => [...d, `${pending.ch.id}:${pending.ch.stage}`]);
+  const roomChallenge = (moment) => {
+    if (!session) return null;
+    const mine = roleFor(session.team, moment);
+    const sent = Object.values(session.challenges ?? {}).find(
+      (c) => c && c.from === session.me && c.moment?.id === moment.id && (c.stage === 'proposed' || c.stage === 'countered'),
+    );
+    return {
+      eligible: session.members.filter((m) => m.online && m.team !== session.team && m.id !== session.me),
+      sent: sent ?? null,
+      send: async (to, n) => {
+        const id = await session.challengeApi.newId();
+        await session.challengeApi.propose(
+          createRoomChallenge({
+            id,
+            from: { id: session.me, nickname: session.identity.nickname, team: session.team },
+            to,
+            moment,
+            fromRole: mine,
+            n,
+            now: Date.now(),
+          }),
+        );
+      },
+      cancelSent: (ch) => session.challengeApi.act(ch.id, { type: 'cancel' }),
+    };
+  };
+
+  // Room tabs: Match, Chat, Leaderboard, Calls.
+  const [tab, setTab] = useState('match');
+  const [readTs, setReadTs] = useState(() => (session ? session.feed.serverNow() : 0));
+  const markRead = useCallback((ts) => setReadTs((r) => Math.max(r, ts)), []);
+  const unread = session && tab !== 'chat' ? unreadCount(session.messages, readTs, session.me) : 0;
+  const matchOver = events.some((e) => e.type === 'match-end');
+  const [finalOpen, setFinalOpen] = useState(false);
+  useEffect(() => {
+    if (session && matchOver) setFinalOpen(true);
+  }, [session, matchOver]);
+
+  const needTeam = screen.name === 'room' && team === null && !session;
+  const inRoomTabs = Boolean(session) && screen.name === 'room';
+
+  return (
+    <div className={`app${inRoomTabs ? ' app--tabs' : ''}`}>
+      {screen.name !== 'room' && <LiveStrip sb={sb} status={status} />}
+      <CallPrompt calls={calls} blocked={overDuelOn} />
+
+      {needTeam && <TeamPicker info={feed.info} onPick={chooseTeam} />}
+
+      {inRoomTabs && tab === 'chat' && <ChatTab room={session} onRead={markRead} />}
+      {inRoomTabs && tab === 'board' && <LeaderboardTab standings={session.standings} me={session.me} matchOver={matchOver} />}
+      {inRoomTabs && tab === 'calls' && (
+        <main className="screen tabscreen">
+          <header className="room__head">
+            <h1 className="room__title"><span className="tape-tag">Calls</span></h1>
+          </header>
+          <CallsLog calls={calls} open />
+        </main>
+      )}
+
+      {screen.name === 'room' && !needTeam && (!session || tab === 'match') && (
+        <MatchRoom
+          feed={feed}
+          info={feed.info}
+          sb={sb}
+          events={events}
+          status={status}
+          team={team}
+          onChangeTeam={session ? null : () => chooseTeam(null)}
+          roomPanel={session ? <RoomPanel room={session} onLeave={rooms.onLeave} /> : null}
+          roomsPanel={session ? null : <RoomsPanel available={rooms.available} onCreate={rooms.onCreate} onJoin={rooms.onJoin} />}
+          showCallsLog={!session}
+          moments={visibleMoments}
+          onMoment={onMoment}
+          onDismiss={(m) => setDismissed((d) => [...d, m.id])}
+          onSolo={() => setScreen({ name: 'solo' })}
+          onOpenSettings={openSettings}
+          announce={announce}
+          calls={calls}
+          callProbs={callProbs}
+        />
+      )}
+
+      {screen.name === 'solo' && (
+        <StartScreen model={model} onOpenSettings={openSettings} onBack={toRoom} onStart={startFriendly} />
+      )}
+
+      {screen.name === 'setup' && (
+        <PlayOverSetup
+          moment={screen.moment}
+          team={team ?? feed.info.teams[0]}
+          events={events}
+          hist={feed.overHistogram}
+          onBack={toRoom}
+          onStart={({ challenge }) => startOver(screen.moment, challenge)}
+          roomChallenge={roomChallenge(screen.moment)}
+        />
+      )}
+
+      {screen.name === 'duel' && (
+        <DuelScreen
+          key={duelId}
+          firstBatter={screen.firstBatter}
+          framing={screen.over?.framing ?? null}
+          format={screen.over ? 'over' : 'duel'}
+          balls={screen.over?.moment.ballsRemaining}
+          model={model}
+          onModelChange={setModel}
+          onComplete={({ match, reads }) =>
+            screen.over ? finishOver({ match }) : setScreen({ name: 'result', match, reads })
+          }
+        />
+      )}
+
+      {screen.name === 'room-duel' && session?.challenges?.[screen.cid] && (
+        <RoomDuelScreen
+          key={screen.cid}
+          ch={session.challenges[screen.cid]}
+          me={session.me}
+          presence={Object.fromEntries(session.members.map((m) => [m.id, m.online]))}
+          api={session.challengeApi}
+          model={model}
+          onSettled={(ds) => settleRoomDuel(session.challenges[screen.cid], ds)}
+          onComplete={(ds) => finishRoomDuel(session.challenges[screen.cid], ds)}
+          onBack={toRoom}
+        />
+      )}
+
+      {screen.name === 'over-result' && (
+        <OverResult
+          duelMatch={screen.match}
+          moment={screen.moment}
+          role={screen.role}
+          events={events}
+          feed={feed}
+          status={status}
+          challenge={screen.challenge}
+          claimResult={screen.claimResult}
+          points={points}
+          pointsNote={session ? `Your room points: ${session.standings.ranking.find((r) => r.id === session.me)?.total ?? 0}` : undefined}
+          onAgain={() => setScreen({ name: 'setup', moment: screen.moment })}
+          onBack={toRoom}
+        />
+      )}
+
+      {screen.name === 'result' && (
+        <ResultScreen
+          match={screen.match}
+          reads={screen.reads}
+          onRematch={() => setScreen({ name: 'solo' })}
+          onBack={toRoom}
+          onOpenSettings={openSettings}
+        />
+      )}
+
+      {callProbs && (
+        <NextOverCallSheet calls={calls} probs={callProbs} onChoose={chooseCall} onLock={lockCalls} onExpire={expireCall} />
+      )}
+      <CallVerdict verdict={verdict} onDismiss={dismissVerdict} />
+
+      {inRoomTabs && <TabBar tab={tab} onTab={setTab} unread={unread} />}
+
+      {session && (
+        <ChallengeSheet
+          pending={pending}
+          hist={feed.overHistogram}
+          me={session.me}
+          onAct={(id, action) => session.challengeApi.act(id, action)}
+          onPlay={(ch) => setScreen({ name: 'room-duel', cid: ch.id })}
+          onDismiss={dismissChallenge}
+        />
+      )}
+      {session && <FinalStandings open={finalOpen} standings={session.standings} me={session.me} onClose={() => setFinalOpen(false)} />}
+
+      <SettingsSheet
+        open={settingsOpen}
+        model={model}
+        onClose={() => setSettingsOpen(false)}
+        onResetMemory={() => setModel(clearModel())}
+      />
+    </div>
+  );
+}

@@ -6,7 +6,13 @@ import overHistogram from '../data/ipl-overs.json';
 import overOutcomes from '../data/ipl-next-over.json';
 import { parseCricsheet } from './cricsheet.js';
 import { createReplayFeed } from './feed.js';
+import { createSyncedFeed } from './syncFeed.js';
 
 export function createCurrentFeed() {
   return createReplayFeed(parseCricsheet(matchJson), { history, overHistogram, overOutcomes });
+}
+
+/** The same match as a room feed: it follows the room's shared replay clock instead of its own. */
+export function createRoomFeed({ serverNow, write }) {
+  return createSyncedFeed(parseCricsheet(matchJson), { serverNow, write, history, overHistogram, overOutcomes });
 }

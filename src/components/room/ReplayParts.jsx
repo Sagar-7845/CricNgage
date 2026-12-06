@@ -20,6 +20,20 @@ function outcomeWord(ball) {
 /** Play or pause the replay, and its speed. */
 export function ReplayControls({ feed, status, speedLocked = false }) {
   const pct = (status.position / status.total) * 100;
+  // In a room only the host steers the replay; everyone else just follows it.
+  if (status.canControl === false) {
+    return (
+      <section className="replay" aria-label="Replay">
+        <div className="replay__row">
+          <span className="replay__done">{status.finished ? 'Replay finished' : status.playing ? `Playing at ${status.speed}x` : 'Paused'}</span>
+          <span className="replay__follow">The host controls the replay</span>
+        </div>
+        <div className="replay__progress" aria-hidden="true">
+          <span style={{ width: `${pct}%` }} />
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="replay" aria-label="Replay controls">
       <div className="replay__row">

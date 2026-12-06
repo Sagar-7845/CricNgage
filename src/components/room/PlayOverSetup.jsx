@@ -11,7 +11,7 @@ export function claimText(kind, n, batter) {
   return kind === 'target' ? `${batter} scores at least ${n} this over.` : `${batter} scores fewer than ${n} this over.`;
 }
 
-function ClaimCard({ hist, kind, n, balls, batter, title }) {
+export function ClaimCard({ hist, kind, n, balls, batter, title }) {
   const c = claimCard(hist, kind, n, balls);
   const pct = Math.round(c.share * 100);
   return (
@@ -30,12 +30,16 @@ function ClaimCard({ hist, kind, n, balls, batter, title }) {
 }
 
 /** Pre-over negotiation: draft a claim, let the other player accept or counter, then settle terms. */
-function ChallengePanel({ ch, setCh, hist, batter, opponent, onCancel }) {
+function ChallengePanel({ ch, setCh, hist, batter, opponent, onCancel, onRoomSend }) {
   const act = (action) => setCh((c) => challengeReducer(c, action));
   const [counterN, setCounterN] = useState(ch.n);
   const max = maxClaim(ch.balls);
 
   function send() {
+    if (ch.responder === 'player') {
+      onRoomSend(ch.n); // goes to the other player's phone; their answer arrives as a pop-up
+      return;
+    }
     act({ type: 'propose' });
     if (ch.responder === 'ai') {
       const r = aiResponse({ hist, kind: ch.kind, n: ch.n, balls: ch.balls });
@@ -119,7 +123,7 @@ function ChallengePanel({ ch, setCh, hist, batter, opponent, onCancel }) {
 }
 
 /** "Play the over": your role follows your team, with an optional Challenge before the first ball. */
-export function PlayOverSetup({ moment, team, events, hist, onStart, onBack }) {
+export function PlayOverSetup({ moment, team, events, hist, onStart, onBack, roomChallenge = null }) {
   const headingRef = useRef(null);
   useEffect(() => {
     headingRef.current?.focus();
@@ -135,7 +139,11 @@ export function PlayOverSetup({ moment, team, events, hist, onStart, onBack }) {
   const [responder, setResponder] = useState('ai');
   const [ch, setCh] = useState(null);
   const negotiating = ch && (ch.stage === 'proposed' || ch.stage === 'countered');
-  const opponent = responder === 'ai' ? 'AI' : 'Your friend';
+  const eligible = roomChallenge?.eligible ?? [];
+  const [targetId, setTargetId] = useState(null);
+  const target = eligible.find((p) => p.id === targetId) ?? eligible[0] ?? null;
+  const sent = roomChallenge?.sent ?? null;
+  const opponent = responder === 'ai' ? 'AI' : responder === 'player' ? target?.nickname ?? 'The other player' : 'Your friend';
 
   return (
     <main className="screen contest">
@@ -167,7 +175,18 @@ export function PlayOverSetup({ moment, team, events, hist, onStart, onBack }) {
       </section>
 
       {ch && (
-        <ChallengePanel ch={ch} setCh={setCh} hist={hist} batter={batter} opponent={opponent} onCancel={() => setCh(null)} />
+        <ChallengePanel
+          ch={ch}
+          setCh={setCh}
+          hist={hist}
+          batter={batter}
+          opponent={opponent}
+          onCancel={() => setCh(null)}
+          onRoomSend={(n) => {
+            roomChallenge.send(target, n, moment, role);
+            setCh(null);
+          }}
+        />
       )}
 
       {!ch && (
@@ -181,11 +200,49 @@ export function PlayOverSetup({ moment, team, events, hist, onStart, onBack }) {
             <label>
               <input type="radio" name="responder" checked={responder === 'ai'} onChange={() => setResponder('ai')} /> The AI (solo)
             </label>
-            <label>
-              <input type="radio" name="responder" checked={responder === 'friend'} onChange={() => setResponder('friend')} /> A friend (pass the phone)
-            </label>
+            {!roomChallenge && (
+              <label>
+                <input type="radio" name="responder" checked={responder === 'friend'} onChange={() => setResponder('friend')} /> A friend (pass the phone)
+              </label>
+            )}
+            {roomChallenge && (
+              <label>
+                <input
+                  type="radio"
+                  name="responder"
+                  checked={responder === 'player'}
+                  disabled={eligible.length === 0}
+                  onChange={() => setResponder('player')}
+                />{' '}
+                A player in this room
+              </label>
+            )}
           </fieldset>
-          <button type="button" className="btn btn--primary btn--wide" onClick={() => setCh(createChallenge({ role, balls, responder }))}>
+          {roomChallenge && responder === 'player' && eligible.length > 0 && (
+            <div className="join">
+              <label className="join__label" htmlFor="target">Challenge</label>
+              <select id="target" className="field" value={target?.id ?? ''} onChange={(e) => setTargetId(e.target.value)}>
+                {eligible.map((p) => (
+                  <option key={p.id} value={p.id}>{p.nickname}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          {roomChallenge && eligible.length === 0 && (
+            <p className="rules__note">No one backing the other team is online in this room yet.</p>
+          )}
+          {sent && (
+            <p className="claim__quote" role="status">
+              Challenge sent to {sent.toName}: {claimText(sent.kind, sent.stage === 'countered' ? sent.counter : sent.n, batter)}{' '}
+              <button type="button" className="btn btn--ghost btn--s" onClick={() => roomChallenge.cancelSent(sent)}>Cancel</button>
+            </p>
+          )}
+          <button
+            type="button"
+            className="btn btn--primary btn--wide"
+            disabled={responder === 'player' && !target}
+            onClick={() => setCh(createChallenge({ role, balls, responder }))}
+          >
             Make a challenge
           </button>
         </section>

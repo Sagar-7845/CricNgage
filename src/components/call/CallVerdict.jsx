@@ -8,7 +8,8 @@ export const VERDICT_MS = 4000;
  * `autoDismissMs`, or on a tap (a tap needs the page free: while a call sheet is open it simply
  * auto-dismisses). Not modal: it never traps focus.
  *
- *  verdict  { id, title, subtitle?, rows: [{ key, label, text, won, points }], total, anyWon }
+ *  verdict  { id, title, subtitle?, rows: [{ key, label, text, won, points, crowd? }], total, anyWon }
+ *           crowd: { right, total } shows how many others got that call right (rooms)
  */
 export function CallVerdict({ verdict, onDismiss, autoDismissMs = VERDICT_MS }) {
   const dismiss = useRef(onDismiss);
@@ -47,7 +48,12 @@ export function CallVerdict({ verdict, onDismiss, autoDismissMs = VERDICT_MS }) 
         <ul className="verdict__rows">
           {verdict.rows.map((r) => (
             <li key={r.key} className={r.won ? 'is-won' : 'is-lost'}>
-              <span className="verdict__label">{r.label}</span>
+              <span className="verdict__label">
+                {r.label}
+                {r.crowd && r.crowd.total > 0 && (
+                  <span className="verdict__crowd">{r.crowd.right} of {r.crowd.total} in the room got it right</span>
+                )}
+              </span>
               <span className="verdict__result">{r.won ? 'Won' : 'Lost'}</span>
               <span className="verdict__pts">{r.won ? `+${r.points}` : '0'}</span>
             </li>
