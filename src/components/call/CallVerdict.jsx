@@ -1,0 +1,62 @@
+import { useEffect, useRef } from 'react';
+
+export const VERDICT_MS = 4000;
+
+/**
+ * A short verdict pop-up for any call feature: each call won or lost with its points, and a
+ * total. A win gives a brief floodlight flash; losses are muted red. Dismisses itself after
+ * `autoDismissMs`, or on a tap (a tap needs the page free: while a call sheet is open it simply
+ * auto-dismisses). Not modal: it never traps focus.
+ *
+ *  verdict  { id, title, subtitle?, rows: [{ key, label, text, won, points }], total, anyWon }
+ */
+export function CallVerdict({ verdict, onDismiss, autoDismissMs = VERDICT_MS }) {
+  const dismiss = useRef(onDismiss);
+  dismiss.current = onDismiss;
+  const id = verdict?.id;
+  useEffect(() => {
+    if (id === undefined) return undefined;
+    const timer = setTimeout(() => dismiss.current(), autoDismissMs);
+    return () => clearTimeout(timer);
+  }, [id, autoDismissMs]);
+
+  // Show in the browser's top layer so it sits above an open call sheet and its dimmed backdrop.
+  const layer = useRef(null);
+  const canPop = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
+  useEffect(() => {
+    const el = layer.current;
+    if (!el || !canPop) return;
+    if (el.matches(':popover-open')) el.hidePopover();
+    el.showPopover();
+  }, [id, canPop]);
+
+  if (!verdict) return null;
+  const tone = verdict.anyWon ? 'won' : 'lost';
+  return (
+    <div
+      ref={layer}
+      className={`verdict-layer${canPop ? '' : ' verdict-layer--plain'}`}
+      {...(canPop ? { popover: 'manual' } : {})}
+      role="status"
+      aria-live="polite"
+    >
+      {verdict.anyWon && <span className="verdict-flash" aria-hidden="true" />}
+      <button type="button" className={`verdict verdict--${tone}`} onClick={onDismiss} aria-label={`${verdict.title}. Tap to dismiss.`}>
+        <span className="verdict__title">{verdict.title}</span>
+        {verdict.subtitle && <span className="verdict__sub">{verdict.subtitle}</span>}
+        <ul className="verdict__rows">
+          {verdict.rows.map((r) => (
+            <li key={r.key} className={r.won ? 'is-won' : 'is-lost'}>
+              <span className="verdict__label">{r.label}</span>
+              <span className="verdict__result">{r.won ? 'Won' : 'Lost'}</span>
+              <span className="verdict__pts">{r.won ? `+${r.points}` : '0'}</span>
+            </li>
+          ))}
+        </ul>
+        <span className="verdict__total">
+          This over <strong>{verdict.total > 0 ? `+${verdict.total}` : '0'}</strong> points
+        </span>
+      </button>
+    </div>
+  );
+}

@@ -5,7 +5,7 @@ import { teamCode, teamSlug } from '../../match/preferences.js';
 import { overs } from '../../match/stats.js';
 import { FlapBoard } from '../SplitFlap.jsx';
 import { momentCopy } from './moments.js';
-import { NextOverCall } from './NextOverCall.jsx';
+import { CallsLog, LockedCallsChip } from './NextOverCall.jsx';
 import { ReplayControls, Ticker } from './ReplayParts.jsx';
 
 function formatDate(iso) {
@@ -13,7 +13,7 @@ function formatDate(iso) {
   return new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
-function LiveBoard({ info, sb }) {
+function LiveBoard({ info, sb, calls, callProbs }) {
   if (!sb.started) {
     return (
       <section className="live" aria-label="Live scoreboard">
@@ -42,6 +42,7 @@ function LiveBoard({ info, sb }) {
           <small> / {sb.maxOvers} ov</small>
         </span>
       </div>
+      {callProbs && <LockedCallsChip calls={calls} probs={callProbs} />}
       <dl className="live__rates">
         <div>
           <dt>Run rate</dt>
@@ -109,7 +110,7 @@ function MomentCard({ moment, primary, team, events, onAct, onDismiss }) {
 }
 
 /** Home screen: live scoreboard, replay controls, ticker, moments and the solo duel. */
-export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, moments, onMoment, onDismiss, onSolo, onOpenSettings, announce, calls, callProbs, onChooseCall, onExpireCall }) {
+export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, moments, onMoment, onDismiss, onSolo, onOpenSettings, announce, calls, callProbs }) {
   const headingRef = useRef(null);
   useEffect(() => {
     headingRef.current?.focus();
@@ -141,11 +142,9 @@ export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, 
         </span>
       </div>
 
-      <LiveBoard info={info} sb={sb} />
+      <LiveBoard info={info} sb={sb} calls={calls} callProbs={callProbs} />
       <ReplayControls feed={feed} status={status} speedLocked={Boolean(calls?.window)} />
       <Ticker events={events} />
-
-      {callProbs && <NextOverCall calls={calls} probs={callProbs} onChoose={onChooseCall} onExpire={onExpireCall} />}
 
       <section className="game-area" aria-labelledby="moments-h">
         <h2 id="moments-h" className="panel__title">Moments</h2>
@@ -169,6 +168,8 @@ export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, 
           </button>
         </div>
       </section>
+
+      {callProbs && <CallsLog calls={calls} />}
 
       <p className="room__credit">
         Ball-by-ball data from <a href="https://cricsheet.org" target="_blank" rel="noreferrer">Cricsheet</a>, ODC-By 1.0.

@@ -3,7 +3,7 @@ import { clearModel, loadModel, saveModel } from './game/memoryStore.js';
 import { addPoints, settleClaim } from './match/challenge.js';
 import { shortName } from './match/cricsheet.js';
 import { createCurrentFeed } from './match/currentMatch.js';
-import { callReducer, createCallState, probabilities } from './match/overCall.js';
+import { callReducer, createCallState, probabilities, verdictView } from './match/overCall.js';
 import { batterSide, overInnings, roleFor } from './match/over.js';
 import { loadPoints, loadTeam, savePoints, saveTeam } from './match/preferences.js';
 import { scoreboard } from './match/stats.js';
@@ -15,7 +15,8 @@ import { SettingsSheet } from './components/SettingsSheet.jsx';
 import { StartScreen } from './components/StartScreen.jsx';
 import { LiveStrip } from './components/room/LiveStrip.jsx';
 import { MatchRoom } from './components/room/MatchRoom.jsx';
-import { CallPrompt } from './components/room/NextOverCall.jsx';
+import { CallVerdict } from './components/call/CallVerdict.jsx';
+import { CallPrompt, NextOverCallSheet } from './components/room/NextOverCall.jsx';
 import { OverResult } from './components/room/OverResult.jsx';
 import { PlayOverSetup } from './components/room/PlayOverSetup.jsx';
 import { TeamPicker } from './components/room/TeamPicker.jsx';
@@ -62,7 +63,8 @@ export default function App() {
   // Next Over Call: a window opens at the end of each over, unless a Play the over duel is on.
   const callProbs = useMemo(() => (feed.overOutcomes ? probabilities(feed.overOutcomes) : null), [feed]);
   const [calls, dispatchCalls] = useReducer(callReducer, undefined, createCallState);
-  const overDuelOn = screen.name === 'duel' && Boolean(screen.over);
+  // No call window or verdict pop-up while a duel is on: they would cut across the picks.
+  const overDuelOn = screen.name === 'duel';
   const blockedRef = useRef(false);
   blockedRef.current = overDuelOn;
   useEffect(() => {
@@ -79,6 +81,13 @@ export default function App() {
   }, [windowId, feed]);
   const chooseCall = useCallback((categoryId, choice) => dispatchCalls({ type: 'choose', category: categoryId, choice }), []);
   const expireCall = useCallback(() => dispatchCalls({ type: 'expire' }), []);
+  const lockCalls = useCallback(() => dispatchCalls({ type: 'lock' }), []);
+
+  // Verdict pop-up: shown once for each settled over, never during a duel.
+  const [verdictSeen, setVerdictSeen] = useState(null);
+  const latest = calls.history[0];
+  const verdict = latest && latest.id !== verdictSeen && !overDuelOn ? verdictView(latest) : null;
+  const dismissVerdict = useCallback(() => setVerdictSeen(latest?.id ?? null), [latest]);
   // The AI's memory of the player, persisted in localStorage after every ball.
   const [model, setModel] = useState(() => loadModel());
   const [duelId, setDuelId] = useState(0);
@@ -146,7 +155,7 @@ export default function App() {
   return (
     <div className="app">
       {screen.name !== 'room' && <LiveStrip sb={sb} status={status} />}
-      {screen.name !== 'room' && <CallPrompt calls={calls} blocked={overDuelOn} onOpenRoom={toRoom} />}
+      <CallPrompt calls={calls} blocked={overDuelOn} />
 
       {needTeam && <TeamPicker info={feed.info} onPick={chooseTeam} />}
 
@@ -167,8 +176,6 @@ export default function App() {
           announce={announce}
           calls={calls}
           callProbs={callProbs}
-          onChooseCall={chooseCall}
-          onExpireCall={expireCall}
         />
       )}
 
@@ -227,6 +234,11 @@ export default function App() {
           onOpenSettings={openSettings}
         />
       )}
+
+      {callProbs && (
+        <NextOverCallSheet calls={calls} probs={callProbs} onChoose={chooseCall} onLock={lockCalls} onExpire={expireCall} />
+      )}
+      <CallVerdict verdict={verdict} onDismiss={dismissVerdict} />
 
       <SettingsSheet
         open={settingsOpen}

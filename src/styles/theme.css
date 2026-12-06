@@ -21,6 +21,8 @@
   --c-floodlight-burst: rgba(244, 239, 217, 0.30);
   --c-ball-glow: rgba(200, 240, 46, 0.28);
   --c-leather-glow: rgba(194, 39, 45, 0.30);
+  --c-leather-muted: rgba(194, 39, 45, 0.16);  /* a lost call: muted, not alarming */
+  --c-scrim-light: rgba(11, 20, 16, 0.6);      /* behind the call sheet: the scoreboard stays visible */
   --c-flap-hinge: rgba(11, 20, 16, 0.85);
   --c-scrim: rgba(11, 20, 16, 0.86);  /* behind sheets: solid dimming, never blur */
 

@@ -132,6 +132,29 @@ export function settleCalls(calls, outcome, probs) {
 
 export const callCount = (calls) => Object.keys(calls).length;
 
+/** A set of calls as display rows: question, chosen option, its probability and the points it would pay. */
+export function callSummary(calls, probs) {
+  return CATEGORIES.filter((c) => calls[c.id]).map((c) => ({
+    category: c.id,
+    title: c.title,
+    label: optionLabel(c.id, calls[c.id]),
+    probability: probs[c.id][calls[c.id]],
+    points: callPoints(probs[c.id][calls[c.id]]),
+  }));
+}
+
+/** A settled history entry as a generic verdict: rows won or lost, and the total for the over. */
+export function verdictView(entry) {
+  return {
+    id: entry.id,
+    title: `Over ${entry.over + 1} calls`,
+    subtitle: `The over went for ${entry.runs}`,
+    rows: entry.verdicts.map((v) => ({ key: v.category, label: v.label, text: v.text, won: v.correct, points: v.points })),
+    total: entry.points,
+    anyWon: entry.verdicts.some((v) => v.correct),
+  };
+}
+
 export function createCallState() {
   return { processed: 0, window: null, pending: [], history: [], total: 0, skipped: null };
 }
@@ -201,7 +224,8 @@ export function stepCalls(state, { events, probs, now, maxOvers, blocked }) {
 
 /**
  * Reducer: 'events' (see stepCalls), 'choose' { category, choice } (tap again to clear),
- * 'expire' (countdown ended), 'clear-skipped'.
+ * 'lock' (the player locked their calls), 'expire' (countdown ended; same effect),
+ * 'clear-skipped'.
  */
 export function callReducer(state, action) {
   switch (action.type) {
@@ -214,6 +238,7 @@ export function callReducer(state, action) {
       else calls[action.category] = action.choice;
       return { ...state, window: { ...state.window, calls } };
     }
+    case 'lock':
     case 'expire':
       return lock(state);
     case 'clear-skipped':

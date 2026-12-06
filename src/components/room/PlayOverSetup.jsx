@@ -174,7 +174,7 @@ export function PlayOverSetup({ moment, team, events, hist, onStart, onBack }) {
         <section className="panel" aria-labelledby="offer-h">
           <h2 id="offer-h" className="panel__title">Challenge your opponent</h2>
           <p className="rules__note">
-            Make a bet before the first ball: {role === 'batter' ? `claim ${batter} will score at least N runs this over` : `say ${batter} will score fewer than N runs this over`}. Your opponent accepts or counters once. If the claim holds, you win points; the rarer the claim, the more points.
+            Make a claim before the first ball: {role === 'batter' ? `claim ${batter} will score at least N runs this over` : `say ${batter} will score fewer than N runs this over`}. Your opponent accepts or counters once. If the claim holds, you win points; the rarer the claim, the more points.
           </p>
           <fieldset className="opponent">
             <legend>Opponent</legend>

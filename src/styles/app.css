@@ -2178,67 +2178,91 @@ button {
   grid-template-columns: repeat(8, 1fr);
 }
 
-/* ---- Phase 3b: Next Over Call ---- */
-.call__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
+/* ---- Phase 3b.1: Next Over Call as a modal flow ---- */
+
+/* Countdown ring */
+.ring {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  flex: none;
 }
-.call__total {
-  margin: 0;
-  color: var(--c-chalk);
-  font-size: 14px;
+.ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
 }
-.call__total strong {
-  color: var(--c-ball);
+.ring__track,
+.ring__arc {
+  fill: none;
+  stroke-width: 5;
+}
+.ring__track {
+  stroke: var(--c-line);
+}
+.ring__arc {
+  stroke: var(--c-ball);
+  stroke-linecap: butt;
+  transition: stroke-dashoffset 250ms linear;
+}
+.ring__secs {
+  position: relative;
   font-family: var(--font-display);
-  font-size: 26px;
-}
-.call__window {
-  display: grid;
-  gap: var(--space-3);
-}
-.call__timer {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-}
-.call__secs {
-  font-family: var(--font-display);
-  font-size: 56px;
+  font-weight: 900;
+  font-size: 24px;
   line-height: 1;
   color: var(--c-ball);
 }
-.call__secs-label {
+
+/* Call sheet (a bottom sheet) */
+.sheet--call::backdrop {
+  background: var(--c-scrim-light);
+}
+.call-sheet {
+  gap: var(--space-3);
+}
+.call-sheet__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 2px solid var(--c-chalk-line-strong);
+}
+.call-sheet__title {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 28px;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.call-sheet__sub {
+  margin: var(--space-1) 0 0;
   color: var(--c-chalk);
-  font-size: 14px;
+  font-size: 13px;
 }
-.call__bar {
-  height: 6px;
-  background: var(--c-line);
+.call-rows {
+  display: grid;
+  gap: var(--space-2);
 }
-.call__bar span {
-  display: block;
-  height: 100%;
-  background: var(--c-ball);
-  transition: width 250ms linear;
-}
-.call-q {
+.call-row {
   border: 0;
   padding: 0;
   margin: 0;
   min-width: 0;
 }
-.call-q legend {
+.call-row legend {
   padding: 0;
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--space-1);
   font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 13px;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   color: var(--c-chalk);
 }
-.call-q__options {
+.call-row__options {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
@@ -2246,25 +2270,27 @@ button {
 }
 .call-opt {
   display: grid;
-  gap: 2px;
+  gap: 1px;
   align-content: center;
   justify-items: center;
   min-height: var(--tap-min);
-  padding: var(--space-2);
+  padding: var(--space-1) var(--space-2);
   background: var(--c-surface-raised);
   color: var(--c-cream);
   border: 1px solid var(--c-line);
+  border-radius: var(--radius-s);
   cursor: pointer;
   font: inherit;
   text-align: center;
 }
 .call-opt__label {
   font-family: var(--font-display);
-  font-size: 18px;
+  font-weight: 800;
+  font-size: 17px;
+  line-height: 1.1;
   text-transform: uppercase;
 }
-.call-opt__odds,
-.call-opt__pts {
+.call-opt__odds {
   font-size: 12px;
   color: var(--c-chalk);
 }
@@ -2273,64 +2299,242 @@ button {
   border-color: var(--c-ball);
   color: var(--c-ball-ink);
 }
-.call-opt[aria-pressed='true'] .call-opt__odds,
-.call-opt[aria-pressed='true'] .call-opt__pts {
+.call-opt[aria-pressed='true'] .call-opt__odds {
   color: var(--c-ball-ink);
 }
-.call__count {
+
+/* "Calls locked" chip on the scoreboard */
+.chip-wrap {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
+  background: var(--c-surface-raised);
+  color: var(--c-cream);
+  border: 1px solid var(--c-ball);
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.chip__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-ball);
+}
+.chip__n {
+  color: var(--c-ball);
+}
+.chip__list {
+  list-style: none;
   margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  gap: var(--space-1);
+  font-size: 14px;
+}
+.chip__list li {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: space-between;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--c-ball);
+}
+.chip__pts {
+  color: var(--c-chalk);
+}
+
+/* Verdict pop-up */
+.verdict-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+  align-items: start;
+  justify-items: center;
+  padding: var(--space-5) var(--space-4);
+  pointer-events: none;
+}
+.verdict-layer:popover-open,
+.verdict-layer--plain {
+  display: grid;
+}
+.verdict-flash {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70% 45% at 20% -5%, var(--c-floodlight-burst), transparent 70%),
+    radial-gradient(70% 45% at 80% -5%, var(--c-floodlight-burst), transparent 70%),
+    radial-gradient(90% 60% at 50% 30%, var(--c-ball-glow), transparent 70%);
+  animation: verdict-flash 900ms ease-out both;
+}
+@keyframes verdict-flash {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.verdict {
+  position: relative;
+  pointer-events: auto;
+  display: grid;
+  gap: var(--space-2);
+  width: min(100%, var(--content-max));
+  min-height: var(--tap-min);
+  padding: var(--space-4);
+  text-align: left;
+  font: inherit;
+  color: var(--c-cream);
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-top: 6px solid var(--c-ball);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  animation: verdict-in 180ms ease-out both;
+}
+.verdict--lost {
+  background: var(--c-leather-muted);
+  border-top-color: var(--c-leather);
+}
+@keyframes verdict-in {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: none; }
+}
+.verdict__title {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 26px;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.verdict__sub {
   color: var(--c-chalk);
   font-size: 14px;
 }
-.call__locked {
-  margin: var(--space-3) 0 0;
-  padding-left: var(--space-3);
-  border-left: 4px solid var(--c-ball);
-}
-.call__verdict {
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px dashed var(--c-line);
-}
-.call__verdict-head {
-  margin: 0 0 var(--space-2);
-  font-weight: 700;
-}
-.call__verdict ul,
-.call__history ul {
+.verdict__rows {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   gap: var(--space-1);
 }
-.call__verdict .is-right {
+.verdict__rows li {
+  display: grid;
+  grid-template-columns: 1fr auto 3.5ch;
+  gap: var(--space-3);
+  align-items: baseline;
+  padding: var(--space-1) 0;
+  border-bottom: 1px dashed var(--c-line);
+}
+.verdict__label {
+  font-weight: 700;
+}
+.verdict__result {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.verdict__pts {
+  text-align: right;
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+.verdict__rows .is-won .verdict__result,
+.verdict__rows .is-won .verdict__pts {
   color: var(--c-ball);
 }
-.call__verdict .is-wrong {
-  color: var(--c-leather);
-}
-.call__history {
-  margin-top: var(--space-3);
-}
-.call__history summary {
-  min-height: var(--tap-min);
-  display: flex;
-  align-items: center;
-  cursor: pointer;
+.verdict__rows .is-lost {
   color: var(--c-chalk);
 }
-.call__history li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
+.verdict__rows .is-lost .verdict__result {
+  color: var(--c-leather);
+}
+.verdict__total {
+  color: var(--c-chalk);
   font-size: 14px;
 }
-.call-prompt {
+.verdict__total strong {
+  color: var(--c-cream);
+  font-family: var(--font-display);
+  font-size: 22px;
+}
+
+/* Calls: the collapsible log on the Match Room */
+.calls-log {
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-m);
+  background: var(--c-surface);
+  padding: 0 var(--space-4);
+}
+.calls-log summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  min-height: var(--tap-min);
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 18px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.calls-log__total {
+  color: var(--c-chalk);
+  font-size: 14px;
+}
+.calls-log__total strong {
+  color: var(--c-ball);
+  font-size: 20px;
+}
+.calls-log__list,
+.calls-log__list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.calls-log__list {
+  display: grid;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+.calls-log__head {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 var(--space-1);
+  font-weight: 700;
+}
+.calls-log__list ul {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+}
+.calls-log .is-right {
+  color: var(--c-ball);
+}
+.calls-log .is-wrong {
+  color: var(--c-chalk);
+}
+.call-prompt {
   max-width: var(--content-max);
   margin: var(--space-2) auto;
   width: calc(100% - 2 * var(--space-4));
@@ -2339,8 +2543,15 @@ button {
   background: var(--c-surface);
   font-size: 14px;
 }
+
+/* Reduced motion: no flash, ring drain or slide; the verdict simply appears */
 @media (prefers-reduced-motion: reduce) {
-  .call__bar span {
+  .verdict-flash {
+    display: none;
+  }
+  .verdict,
+  .ring__arc {
+    animation: none;
     transition: none;
   }
 }

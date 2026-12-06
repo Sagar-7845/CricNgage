@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import data from '../data/ipl-next-over.json';
 import {
-  WINDOW_SECONDS, answers, callPoints, callReducer, createCallState, overOutcome, probabilities, settleCalls,
+  WINDOW_SECONDS, answers, callPoints, callReducer, callSummary, createCallState, overOutcome, probabilities, settleCalls, verdictView,
 } from './overCall.js';
 
 // Small hand-made dataset: 100 overs.
@@ -181,5 +181,59 @@ describe('window engine', () => {
       s = callReducer(s, { type: 'choose', category: 'wicket', choice: 'no' });
     }
     expect(s.history.length).toBeLessThanOrEqual(8);
+  });
+});
+
+describe('lock action', () => {
+  it('"Lock my calls" locks like the countdown does', () => {
+    seq = 0;
+    let s = callReducer(createCallState(), input(fullOver(1, 0)));
+    s = callReducer(s, { type: 'choose', category: 'runs', choice: 'low' });
+    const locked = callReducer(s, { type: 'lock' });
+    expect(locked.window).toBeNull();
+    expect(locked.pending).toEqual(callReducer(s, { type: 'expire' }).pending);
+    expect(locked.pending[0].calls).toEqual({ runs: 'low' });
+  });
+  it('closes quietly when nothing was called', () => {
+    seq = 0;
+    let s = callReducer(createCallState(), input(fullOver(1, 0)));
+    s = callReducer(s, { type: 'lock' });
+    expect(s.window).toBeNull();
+    expect(s.pending).toEqual([]);
+    expect(s.history).toEqual([]);
+  });
+  it('locking with no window changes nothing', () => {
+    const s = createCallState();
+    expect(callReducer(s, { type: 'lock' })).toBe(s);
+  });
+});
+
+describe('display helpers', () => {
+  it('callSummary lists each call with its chance and potential points', () => {
+    const rows = callSummary({ runs: 'mid', boundary: 'no' }, tinyProbs);
+    expect(rows.map((r) => r.category)).toEqual(['runs', 'boundary']);
+    expect(rows[0]).toMatchObject({ label: '6 to 9', points: callPoints(0.4) });
+    expect(rows[1]).toMatchObject({ label: 'No boundary', points: callPoints(0.2) });
+    expect(callSummary({}, tinyProbs)).toEqual([]);
+  });
+  it('verdictView marks each call won or lost with a total, and flags any win', () => {
+    seq = 0;
+    const events = [...fullOver(1, 0)];
+    let s = callReducer(createCallState(), input(events));
+    s = callReducer(s, { type: 'choose', category: 'wicket', choice: 'yes' });
+    s = callReducer(s, { type: 'choose', category: 'boundary', choice: 'yes' });
+    events.push(...fullOver(1, 1, [4, 0, 0, 0, 0, 0]));
+    s = callReducer(s, input(events));
+    const v = verdictView(s.history[0]);
+    expect(v.title).toBe('Over 2 calls');
+    expect(v.rows.map((r) => r.won)).toEqual([false, true]);
+    expect(v.total).toBe(callPoints(0.8));
+    expect(v.anyWon).toBe(true);
+    const lost = verdictView({ ...s.history[0], verdicts: [s.history[0].verdicts[0]], points: 0 });
+    expect(lost.anyWon).toBe(false);
+  });
+  it('never uses the word bet in any option or title', () => {
+    const words = JSON.stringify(callSummary({ runs: 'low', wicket: 'yes', boundary: 'yes' }, tinyProbs));
+    expect(words.toLowerCase()).not.toMatch(/bet/);
   });
 });
