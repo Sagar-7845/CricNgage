@@ -2,7 +2,11 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { clearModel, loadModel, saveModel } from './game/memoryStore.js';
 import { addPoints, settleClaim } from './match/challenge.js';
 import { shortName } from './match/cricsheet.js';
-import { createCurrentFeed } from './match/currentMatch.js';
+import { createCurrentFeed, createDemoFeed } from './match/currentMatch.js';
+import { lastBallIndex, markers as timelineMarkers, stageAt, stagePositions, tourMatchup } from './demo/stages.js';
+import { TOUR, TOUR_DEFAULTS } from './demo/tour.js';
+import { CoachMark } from './components/demo/CoachMark.jsx';
+import { DemoBar } from './components/demo/DemoBar.jsx';
 import { createMilestoneState, milestoneReducer } from './match/milestones.js';
 import { windowKind } from './match/phases.js';
 import { loadPrematch, savePrematch } from './match/prematch.js';
@@ -14,6 +18,8 @@ import { loadPoints, loadTeam, savePoints, saveTeam } from './match/preferences.
 import { scoreboard } from './match/stats.js';
 import { createTriggerState, stepTriggers } from './match/triggers.js';
 import { useMatchFeed } from './hooks/useMatchFeed.js';
+import { useLedger } from './points/useLedger.js';
+import { PointsSummary } from './components/PointsSummary.jsx';
 import { DuelScreen } from './components/DuelScreen.jsx';
 import { ResultScreen } from './components/ResultScreen.jsx';
 import { SettingsSheet } from './components/SettingsSheet.jsx';
@@ -48,14 +54,17 @@ const VISIBLE_MOMENTS = 3;
  * rooms/useRoom.js) and the feed, team and points all come from it. `rooms` carries the
  * create, join and leave actions from the app root.
  */
-export default function MatchApp({ session = null, rooms }) {
+export default function MatchApp({ session = null, rooms = null, demo = null }) {
   // The match being followed. It keeps running while you play a duel.
-  const [feed] = useState(() => session?.feed ?? createCurrentFeed());
+  const [feed] = useState(() => session?.feed ?? (demo ? createDemoFeed() : createCurrentFeed()));
   const { events, status } = useMatchFeed(feed);
   const sb = useMemo(() => scoreboard(events, feed.info), [events, feed]);
+  // Every feature records its points here; totals, breakdown and the leaderboard are derived from it.
+  const ledger = useLedger({ session, events });
+  const record = ledger.record;
 
   // The team you back decides your role in "Play the over". Remembered.
-  const [soloTeam, setTeam] = useState(() => loadTeam(feed.info.teams));
+  const [soloTeam, setTeam] = useState(() => loadTeam(feed.info.teams) ?? (demo ? feed.info.teams[1] : null));
   const team = session ? session.team : soloTeam;
   const chooseTeam = (t) => {
     saveTeam(t);
@@ -68,6 +77,7 @@ export default function MatchApp({ session = null, rooms }) {
   // Moments: the trigger engine sees each new event once.
   const [triggers, setTriggers] = useState(() => ({ state: createTriggerState(), moments: [] }));
   const [dismissed, setDismissed] = useState([]);
+  const [epoch, setEpoch] = useState(0); // bumps when the Demo Tour jumps, so the engines re-read the log
   useEffect(() => {
     setTriggers((t) => {
       const r = stepTriggers(t.state, events, feed.history);
@@ -75,7 +85,7 @@ export default function MatchApp({ session = null, rooms }) {
         ? t
         : { state: r.state, moments: [...t.moments, ...r.fired] };
     });
-  }, [events, feed]);
+  }, [events, feed, epoch]);
   const visibleMoments = triggers.moments
     .filter((m) => !dismissed.includes(m.id))
     .slice(-VISIBLE_MOMENTS)
@@ -107,7 +117,7 @@ export default function MatchApp({ session = null, rooms }) {
     dispatchCalls({ type: 'events', ...shared, probs: callProbs, opensBefore: (n) => windowKind(n) === 'over' });
     if (feed.milestoneData) dispatchMilestones({ type: 'events', ...shared, data: feed.milestoneData, opensBefore: (n) => windowKind(n) === 'milestone' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [events, feed, callProbs]);
+  }, [events, feed, callProbs, epoch]);
   useEffect(() => {
     if (!overDuelOn) {
       dispatchCalls({ type: 'clear-skipped' });
@@ -132,22 +142,20 @@ export default function MatchApp({ session = null, rooms }) {
   }, [calls.pending, session]);
   const awardedCalls = useRef(new Set());
   useEffect(() => {
-    if (!session) return;
     for (const h of calls.history) {
       if (awardedCalls.current.has(h.id)) continue;
       awardedCalls.current.add(h.id);
-      session.awardPoints('call', h.id, h.points, `Over ${h.over + 1} calls`);
+      record('call', h.id, h.points, `Over ${h.over + 1} calls`);
     }
-  }, [calls.history, session]);
+  }, [calls.history, record]);
   const awardedMilestones = useRef(new Set());
   useEffect(() => {
-    if (!session) return;
     for (const h of milestones.history) {
       if (awardedMilestones.current.has(h.id)) continue;
       awardedMilestones.current.add(h.id);
-      session.awardPoints('milestone', h.id, h.total, 'Milestone Call');
+      record('milestone', h.id, h.total, 'Milestone Call');
     }
-  }, [milestones.history, session]);
+  }, [milestones.history, record]);
   const chooseMilestone = useCallback((call, choice) => dispatchMilestones({ type: 'choose', call, choice }), []);
   const expireMilestone = useCallback(() => dispatchMilestones({ type: 'expire' }), []);
   const lockMilestones = useCallback(() => dispatchMilestones({ type: 'lock' }), []);
@@ -172,12 +180,15 @@ export default function MatchApp({ session = null, rooms }) {
     () => (started && realToss && feed.tossData && (pre.toss.winner || pre.toss.decision) ? settleToss(pre.toss, realToss, feed.tossData) : null),
     [started, realToss, feed, pre.toss],
   );
+  const awardedToss = useRef(new Set());
   useEffect(() => {
-    if (!session || !tossSettled) return;
+    if (!tossSettled) return;
     for (const v of tossSettled.verdicts) {
-      session.awardPoints('toss', v.category, v.points, 'Toss Call', { card: v.correct ? `${session.identity.nickname} called the ${v.category === 'winner' ? 'toss' : 'toss decision'} (+${v.points})` : null });
+      if (awardedToss.current.has(v.category)) continue;
+      awardedToss.current.add(v.category);
+      record('toss', v.category, v.points, 'Toss Call', { card: session && v.correct ? `${session.identity.nickname} called the ${v.category === 'winner' ? 'toss' : 'toss decision'} (+${v.points})` : null });
     }
-  }, [tossSettled, session]);
+  }, [tossSettled, record, session]);
   // One pop-up at a time: the toss, then milestone calls as they are decided, then the over's calls.
   const candidates = [
     tossSettled && tossSettled.verdicts.length > 0 ? tossVerdict(tossSettled, realToss) : null,
@@ -190,8 +201,8 @@ export default function MatchApp({ session = null, rooms }) {
   // Star Picks: live points from the feed. In a room they go on the leaderboard and big moments in the chat.
   const star = useMemo(() => starSummary(pre.star, events), [pre.star, events]);
   useEffect(() => {
-    if (session && started) session.setRunningPoints('star', 'total', star.total, 'Star Picks');
-  }, [session, started, star.total]);
+    if (started) record('star', 'total', star.total, 'Star Picks', { running: true });
+  }, [started, star.total, record]);
   const starSeen = useRef(null);
   useEffect(() => {
     if (starSeen.current === null) {
@@ -264,12 +275,11 @@ export default function MatchApp({ session = null, rooms }) {
         balls: challenge.balls,
         runs: overInnings(match).runs,
       });
-      if (session) {
-        // In a room the winner's points go on the room leaderboard (the AI has no entry).
-        if (claimResult.winner === 'you') {
-          session.awardPoints('challenge', key, claimResult.points, 'Challenge vs the AI', { card: `${session.identity.nickname} beat the AI in a challenge (+${claimResult.points})` });
-        }
-      } else {
+      // The winner's points go in the ledger (the AI has no entry).
+      if (claimResult.winner === 'you') {
+        record('challenge', key, claimResult.points, 'Challenge vs the AI', { card: session ? `${session.identity.nickname} beat the AI in a challenge (+${claimResult.points})` : null });
+      }
+      if (!session) {
         const next = addPoints(points, claimResult.winner, claimResult.points);
         setPoints(next);
         savePoints(next);
@@ -284,8 +294,8 @@ export default function MatchApp({ session = null, rooms }) {
     const r = settleRoomChallenge(ch, feed.overHistogram, runs);
     const winnerName = r.winnerId === ch.from ? ch.fromName : ch.toName;
     const loserName = r.winnerId === ch.from ? ch.toName : ch.fromName;
-    session.awardPoints('challenge', ch.id, r.points, `Challenge vs ${loserName}`, {
-      winnerId: r.winnerId,
+    record('challenge', ch.id, r.points, `Challenge vs ${loserName}`, {
+      playerId: r.winnerId,
       card: `${winnerName} won the challenge against ${loserName} (+${r.points})`,
     });
     return r;
@@ -309,15 +319,15 @@ export default function MatchApp({ session = null, rooms }) {
   // Play the over in a room: your verdict against the real over earns points, once.
   const awardedOvers = useRef(new Set());
   useEffect(() => {
-    if (!session || screen.name !== 'over-result' || awardedOvers.current.has(screen.key)) return;
+    if (screen.name !== 'over-result' || awardedOvers.current.has(screen.key)) return;
     const real = realOver(events, screen.moment);
     if (!real.finished) return;
     awardedOvers.current.add(screen.key);
     const { result } = settleOver(screen.role, overInnings(screen.match), real);
-    session.awardPoints('over', screen.key, overPoints(result), `Play the over: ${shortName(screen.moment.bowler)} vs ${shortName(screen.moment.batter)}`, {
-      card: `${session.identity.nickname} ${result === 'win' ? 'beat' : 'matched'} the real over (+${overPoints(result)})`,
+    record('over', screen.key, overPoints(result), `Play the over: ${shortName(screen.moment.bowler)} vs ${shortName(screen.moment.batter)}`, {
+      card: session ? `${session.identity.nickname} ${result === 'win' ? 'beat' : 'matched'} the real over (+${overPoints(result)})` : null,
     });
-  }, [events, screen, session]);
+  }, [events, screen, session, record]);
 
   // Room challenges: sending one, answering one, and which one needs you now.
   const [dismissedChallenges, setDismissedChallenges] = useState([]);
@@ -351,6 +361,71 @@ export default function MatchApp({ session = null, rooms }) {
     };
   };
 
+  // ----- Demo Tour: stages, timeline markers, jumping and the guided tour -----
+  const timeline = useMemo(() => (demo ? timelineMarkers(feed.source, feed.history) : []), [demo, feed]);
+  const stages = useMemo(() => (demo ? stagePositions(feed.source, timeline) : []), [demo, feed, timeline]);
+  const currentStage = demo ? stageAt(events, status.position, stages, feed.info) : null;
+  const [tourStep, setTourStep] = useState(demo ? 0 : null);
+
+  /** Jump to a position: the feed lands on a ball boundary and every engine rebuilds from the log up to there. */
+  const jumpTo = useCallback(
+    (position) => {
+      feed.seek(position);
+      const log = feed.getSnapshot().events;
+      const q = lastBallIndex(log); // re-read the last ball, so whatever is due at this position opens
+      dispatchCalls({ type: 'reset', processed: q, events: log, probs: callProbs });
+      dispatchMilestones({ type: 'reset', processed: q, events: log });
+      setTriggers({ state: stepTriggers(createTriggerState(), log.slice(0, q), feed.history).state, moments: [] });
+      setDismissed([]);
+      setScreen({ name: 'room' });
+      setEpoch((n) => n + 1);
+    },
+    [feed, callProbs],
+  );
+  const jumpToStage = (id) => {
+    const s = stages.find((x) => x.id === id);
+    if (s) jumpTo(s.position);
+  };
+
+  function goStep(i) {
+    const step = TOUR[i];
+    if (i >= 2 && (!pre.toss.winner || !pre.toss.decision || !pre.star.captain || !pre.star.vice)) {
+      // Leaving the pre-match: fill whatever was left empty so the later steps have something to show.
+      changePre({
+        toss: { winner: pre.toss.winner ?? TOUR_DEFAULTS.toss.winner, decision: pre.toss.decision ?? TOUR_DEFAULTS.toss.decision },
+        star: { captain: pre.star.captain ?? TOUR_DEFAULTS.star.captain, vice: pre.star.vice ?? TOUR_DEFAULTS.star.vice },
+      });
+    }
+    setTourStep(i);
+    if (step.stage === 'matchup') {
+      const m = tourMatchup(timeline);
+      if (m) jumpTo(m.position);
+    } else if (step.stage) jumpToStage(step.stage);
+  }
+  const nextStep = () => (tourStep + 1 < TOUR.length ? goStep(tourStep + 1) : setTourStep(null));
+  useEffect(() => {
+    if (tourStep === null) return;
+    const id = { toss: 'toss-h', star: 'star-h' }[TOUR[tourStep].id];
+    if (id) document.getElementById(id)?.scrollIntoView?.({ block: 'center' });
+  }, [tourStep]);
+  const onResult = demo && (currentStage === 'result' || TOUR[tourStep ?? 0]?.id === 'breakdown');
+  const demoBar = demo ? (
+    <DemoBar
+      stages={stages}
+      current={currentStage}
+      onStage={(id) => jumpToStage(id)}
+      markers={timeline}
+      total={status.total}
+      position={status.position}
+      onSeek={jumpTo}
+      readout={sb.started ? `${sb.battingTeam} ${sb.runs} for ${sb.wickets}, ${sb.overs} overs` : 'Before the first ball'}
+      tourOn={tourStep !== null}
+      onTour={() => (tourStep === null ? goStep(0) : setTourStep(null))}
+      onRestart={demo.onRestart}
+      onExit={demo.onExit}
+    />
+  ) : null;
+
   // Room tabs: Match, Chat, Leaderboard, Calls.
   const [tab, setTab] = useState('match');
   const [readTs, setReadTs] = useState(() => (session ? session.feed.serverNow() : 0));
@@ -362,7 +437,7 @@ export default function MatchApp({ session = null, rooms }) {
     if (session && matchOver) setFinalOpen(true);
   }, [session, matchOver]);
 
-  const needTeam = screen.name === 'room' && team === null && !session;
+  const needTeam = screen.name === 'room' && team === null && !session && !demo;
   const inRoomTabs = Boolean(session) && screen.name === 'room';
 
   return (
@@ -379,6 +454,7 @@ export default function MatchApp({ session = null, rooms }) {
           <header className="room__head">
             <h1 className="room__title"><span className="tape-tag">Calls</span></h1>
           </header>
+          <PointsSummary total={ledger.total} breakdown={ledger.breakdown} open />
           <CallsLog calls={calls} open />
           <MilestoneLog milestones={milestones} />
         </main>
@@ -394,8 +470,11 @@ export default function MatchApp({ session = null, rooms }) {
           team={team}
           onChangeTeam={session ? null : () => chooseTeam(null)}
           roomPanel={session ? <RoomPanel room={session} onLeave={rooms.onLeave} /> : null}
-          roomsPanel={session ? null : <RoomsPanel available={rooms.available} onCreate={rooms.onCreate} onJoin={rooms.onJoin} />}
+          roomsPanel={session || demo ? null : <RoomsPanel available={rooms.available} onCreate={rooms.onCreate} onJoin={rooms.onJoin} />}
           showCallsLog={!session}
+          pointsPanel={<PointsSummary key={onResult ? 'open' : 'closed'} total={ledger.total} breakdown={ledger.breakdown} open={Boolean(onResult)} />}
+          demoBar={demoBar}
+          onHome={demo ? null : rooms?.onHome}
           moments={visibleMoments}
           onMoment={onMoment}
           onDismiss={(m) => setDismissed((d) => [...d, m.id])}
@@ -480,7 +559,7 @@ export default function MatchApp({ session = null, rooms }) {
           challenge={screen.challenge}
           claimResult={screen.claimResult}
           points={points}
-          pointsNote={session ? `Your room points: ${session.standings.ranking.find((r) => r.id === session.me)?.total ?? 0}` : undefined}
+          pointsNote={`Your points: ${ledger.total}`}
           onAgain={() => setScreen({ name: 'setup', moment: screen.moment })}
           onBack={toRoom}
         />
@@ -503,6 +582,18 @@ export default function MatchApp({ session = null, rooms }) {
         <MilestoneCallSheet milestones={milestones} onChoose={chooseMilestone} onLock={lockMilestones} onExpire={expireMilestone} />
       )}
       <CallVerdict verdict={verdict} onDismiss={dismissVerdict} />
+
+      {demo && tourStep !== null && screen.name === 'room' && (
+        <CoachMark
+          step={TOUR[tourStep]}
+          index={tourStep}
+          count={TOUR.length}
+          waiting={Boolean(calls.window || milestones.window)}
+          onNext={nextStep}
+          onBack={() => goStep(Math.max(0, tourStep - 1))}
+          onSkip={() => setTourStep(null)}
+        />
+      )}
 
       {inRoomTabs && <TabBar tab={tab} onTab={setTab} unread={unread} />}
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import MatchApp from './MatchApp.jsx';
+import { HomeScreen } from './components/HomeScreen.jsx';
 import { ProfileScreen } from './components/rooms/RoomEntry.jsx';
 import { codeFromPath, roomPath } from './rooms/code.js';
 import { getRoomsDb, roomsConfigured } from './rooms/firebase.js';
@@ -69,7 +70,7 @@ export default function App() {
   const urlCode = useMemo(() => codeFromPath(window.location.pathname), []);
 
   const [flow, setFlow] = useState(() => {
-    if (!urlCode) return { name: 'solo' };
+    if (!urlCode) return { name: 'home' };
     const memory = loadRoomMemory(urlCode);
     const saved = loadIdentity();
     if (available && memory && saved.nickname) return { name: 'room', code: urlCode, team: memory.team };
@@ -113,8 +114,16 @@ export default function App() {
     available,
     onCreate: () => setFlow({ name: 'profile', intent: 'create' }),
     onJoin: (code) => setFlow({ name: 'profile', intent: 'join', code }),
+    onHome: () => setFlow({ name: 'home' }),
   };
 
+  if (flow.name === 'home') {
+    return <HomeScreen onLive={() => setFlow({ name: 'solo' })} onDemo={() => setFlow({ name: 'demo', run: 0 })} />;
+  }
+  if (flow.name === 'demo') {
+    const demo = { onExit: () => setFlow({ name: 'home' }), onRestart: () => setFlow((f) => ({ name: 'demo', run: f.run + 1 })) };
+    return <MatchApp key={`demo-${flow.run}`} demo={demo} />;
+  }
   if (flow.name === 'profile') {
     if (!available) {
       return (

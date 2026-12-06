@@ -267,6 +267,9 @@ export function callReducer(state, action) {
       return lock(state);
     case 'clear-skipped':
       return state.skipped ? { ...state, skipped: null } : state;
+    case 'reset':
+      // The Demo Tour jumped: settle locked calls whose over is already in the log, drop the rest, forget windows (the overs between were skipped), keep what was earned.
+      return { ...(action.events ? settlePending(state, action.events, action.probs) : state), processed: action.processed, window: null, pending: [], skipped: null };
     default:
       return state;
   }

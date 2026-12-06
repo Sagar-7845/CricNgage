@@ -25,7 +25,7 @@ export const REPLAY_SPEEDS = [1, 10, 30];
  * BALL_SECONDS_AT_1X / speed seconds; innings and match markers arrive straight after the
  * ball before them. `timers` is injectable for tests.
  */
-export function createReplayFeed(parsed, { history = null, overHistogram = null, overOutcomes = null, milestoneData = null, tossData = null, timers = globalThis } = {}) {
+export function createReplayFeed(parsed, { history = null, overHistogram = null, overOutcomes = null, milestoneData = null, tossData = null, seekable = false, speeds = REPLAY_SPEEDS, timers = globalThis } = {}) {
   const source = parsed.events;
   let log = [];
   let playing = false;
@@ -98,11 +98,31 @@ export function createReplayFeed(parsed, { history = null, overHistogram = null,
       changed();
     },
     setSpeed(next) {
-      if (!REPLAY_SPEEDS.includes(next) || next === speed) return;
+      if (!speeds.includes(next) || next === speed) return;
       speed = next;
       changed();
       schedule(); // the next ball arrives at the new pace
     },
+    speeds,
+    /**
+     * Demo Tour only: jump to a position (a count of events), pausing there. Returns the position
+     * it landed on: the next boundary where a ball is due (so a ball never shows half-way).
+     * Everything that follows the feed must rebuild itself from the log afterwards.
+     */
+    ...(seekable
+      ? {
+          source,
+          seek(position) {
+            let p = Math.max(0, Math.min(source.length, Math.round(position)));
+            if (p > 0) while (p < source.length && source[p].type !== 'ball') p += 1;
+            log = source.slice(0, p);
+            playing = false;
+            schedule();
+            changed();
+            return p;
+          },
+        }
+      : {}),
     dispose() {
       playing = false;
       schedule();

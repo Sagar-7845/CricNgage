@@ -113,7 +113,7 @@ export function useRoom({ code, identity, team }) {
     (source, ref, points, label, { winnerId = me, card = null } = {}) => {
       if (points <= 0) return;
       const key = awardKey(source, ref, winnerId);
-      api.award(db, code, winnerId, key, { points, source, label, at: feed.serverNow() }).catch(() => {});
+      api.award(db, code, winnerId, key, { points, source, label, ball: ballLabel(feed.getSnapshot().events), at: feed.serverNow() }).catch(() => {});
       if (card) api.postCard(db, code, `g${key}`, { tone: 'game', text: card, label: ballLabel(feed.getSnapshot().events), ts: feed.serverNow() }).catch(() => {});
     },
     [db, code, me, feed],
@@ -123,7 +123,7 @@ export function useRoom({ code, identity, team }) {
   const setRunningPoints = useCallback(
     (source, ref, points, label) => {
       if (points <= 0) return;
-      api.setAward(db, code, me, awardKey(source, ref, me), { points, source, label, at: feed.serverNow() }).catch(() => {});
+      api.setAward(db, code, me, awardKey(source, ref, me), { points, source, label, ball: ballLabel(feed.getSnapshot().events), at: feed.serverNow() }).catch(() => {});
     },
     [db, code, me, feed],
   );
@@ -153,6 +153,7 @@ export function useRoom({ code, identity, team }) {
     hostId,
     isHost,
     standings,
+    scores: room.scores,
     messages,
     send,
     awardPoints,

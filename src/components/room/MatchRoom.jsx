@@ -116,7 +116,7 @@ function MomentCard({ moment, primary, team, events, onAct, onDismiss }) {
 }
 
 /** Home screen: live scoreboard, replay controls, ticker, moments and the solo duel. */
-export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, moments, onMoment, onDismiss, onSolo, onOpenSettings, announce, calls, callProbs, roomPanel = null, roomsPanel = null, showCallsLog = true, prematch = null, tossLine = null, starStrip = null, milestones = null }) {
+export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, moments, onMoment, onDismiss, onSolo, onOpenSettings, announce, calls, callProbs, roomPanel = null, roomsPanel = null, showCallsLog = true, prematch = null, tossLine = null, starStrip = null, milestones = null, pointsPanel = null, demoBar = null, onHome = null }) {
   const headingRef = useRef(null);
   useEffect(() => {
     headingRef.current?.focus();
@@ -128,9 +128,16 @@ export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, 
         <h1 className="room__title" ref={headingRef} tabIndex={-1}>
           <span className="tape-tag">Match Room</span>
         </h1>
-        <button type="button" className="btn btn--ghost btn--s" aria-haspopup="dialog" onClick={onOpenSettings}>
-          Settings
-        </button>
+        <span className="room__head-actions">
+          {onHome && (
+            <button type="button" className="btn btn--ghost btn--s" onClick={onHome}>
+              Home
+            </button>
+          )}
+          <button type="button" className="btn btn--ghost btn--s" aria-haspopup="dialog" onClick={onOpenSettings}>
+            Settings
+          </button>
+        </span>
       </header>
 
       <p className="backing" data-team={teamSlug(team)}>
@@ -139,6 +146,7 @@ export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, 
         {onChangeTeam && <button type="button" className="backing__change" onClick={onChangeTeam}>Change</button>}
       </p>
 
+      {demoBar}
       {roomPanel}
 
       <div className="replay-banner">
@@ -186,6 +194,7 @@ export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, 
 
       {roomsPanel}
 
+      {pointsPanel}
       {callProbs && showCallsLog && <CallsLog calls={calls} />}
       {milestones && showCallsLog && <MilestoneLog milestones={milestones} />}
 

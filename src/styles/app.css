@@ -3133,3 +3133,259 @@ a.btn {
 .tossline strong {
   color: var(--c-ball);
 }
+
+.points-summary__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.points-summary__list li {
+  display: flex;
+  justify-content: space-between;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--c-ball);
+}
+
+/* Phase 5a.1: home screen, Demo Tour bar, coach marks */
+.room__head-actions {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.home {
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+}
+.home__head {
+  display: grid;
+  gap: var(--space-2);
+}
+.home__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 48px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--c-cream);
+}
+.home__sub {
+  margin: 0;
+  color: var(--c-chalk);
+}
+.home__choices {
+  display: grid;
+  gap: var(--space-4);
+}
+.home__card {
+  display: grid;
+  gap: var(--space-2);
+  min-height: 120px;
+  padding: var(--space-4);
+  text-align: left;
+  font: inherit;
+  color: var(--c-cream);
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+.home__card--live {
+  border-left: 4px solid var(--c-ball);
+}
+.home__card--demo {
+  border-left: 4px solid var(--c-cream);
+  background-image: var(--tape-stripe);
+  background-size: 100% 6px;
+  background-repeat: no-repeat;
+  background-position: top;
+}
+.home__card:hover {
+  background-color: var(--c-surface-raised);
+}
+.home__name {
+  font-family: var(--font-display);
+  font-size: 30px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.home__desc {
+  color: var(--c-chalk);
+  line-height: 1.4;
+}
+.home__tag {
+  font-family: var(--font-display);
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--c-ball);
+}
+
+.demo {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-m);
+}
+.demo__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.demo__tag {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--c-ball);
+}
+.demo__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.stagebar {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 var(--space-1);
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+}
+.stagebar__btn {
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--c-cream);
+  background: var(--c-surface-raised);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.stagebar__btn[aria-current='step'] {
+  background: var(--c-ball);
+  color: var(--c-ball-ink);
+  border-color: var(--c-ball);
+}
+.scrub {
+  display: grid;
+  gap: var(--space-2);
+}
+.scrub__track {
+  position: relative;
+  height: var(--tap-min);
+  display: flex;
+  align-items: center;
+}
+.scrub__input {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--c-ball);
+  height: var(--tap-min);
+  background: transparent;
+}
+.scrub__marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.scrub__mark {
+  position: absolute;
+  top: 6px;
+  width: 3px;
+  height: 10px;
+  margin-left: -1px;
+  background: var(--c-cream);
+}
+.scrub__mark--wicket {
+  background: var(--c-leather);
+}
+.scrub__mark--review {
+  background: var(--c-ball);
+  height: 14px;
+}
+.scrub__row {
+  display: flex;
+  gap: var(--space-2);
+}
+.scrub__row .btn {
+  flex: 1;
+  font-size: 13px;
+}
+.scrub__legend {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--c-chalk);
+  font-size: 13px;
+}
+.scrub__key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background: var(--c-cream);
+}
+.scrub__key--wicket {
+  background: var(--c-leather);
+}
+.scrub__key--review {
+  background: var(--c-ball);
+}
+
+.coach {
+  position: fixed;
+  inset: var(--space-2) var(--space-3) auto var(--space-3);
+  margin: 0 auto;
+  width: auto;
+  max-width: 480px;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  color: var(--c-cream);
+  background: var(--c-surface-raised);
+  border: 1px solid var(--c-ball);
+  border-left: 4px solid var(--c-ball);
+  border-radius: var(--radius-m);
+  z-index: 40;
+}
+.coach__step {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--c-chalk);
+}
+.coach__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.coach__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.coach__wait {
+  margin: 0;
+  color: var(--c-ball);
+  font-size: 13px;
+}
+.coach__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

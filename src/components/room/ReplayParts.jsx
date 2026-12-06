@@ -49,7 +49,7 @@ export function ReplayControls({ feed, status, speedLocked = false }) {
           </button>
         )}
         <div className="replay__speeds" role="group" aria-label="Replay speed">
-          {REPLAY_SPEEDS.map((s) => (
+          {(feed.speeds ?? REPLAY_SPEEDS).map((s) => (
             <button
               key={s}
               type="button"

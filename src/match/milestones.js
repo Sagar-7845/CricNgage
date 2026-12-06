@@ -192,7 +192,7 @@ function settleLive(state, events) {
   }
   if (rows.length === 0) return state;
   const total = rows.reduce((a, r) => a + r.points, 0);
-  const entry = { id: `ms-${events.length}`, title: 'Milestone Call', subtitle: `${rows.length} call${rows.length === 1 ? '' : 's'} decided`, rows, total, anyWon: rows.some((r) => r.won), totalLabel: 'Milestone Call' };
+  const entry = { id: `ms-${rows.map((r) => r.key).join('+')}`, title: 'Milestone Call', subtitle: `${rows.length} call${rows.length === 1 ? '' : 's'} decided`, rows, total, anyWon: rows.some((r) => r.won), totalLabel: 'Milestone Call' };
   return { ...state, live, history: [entry, ...state.history].slice(0, RECENT_LIMIT), total: state.total + total };
 }
 
@@ -250,6 +250,9 @@ export function milestoneReducer(state, action) {
       return lockWindow(state);
     case 'clear-skipped':
       return state.skipped ? { ...state, skipped: null } : state;
+    case 'reset':
+      // The Demo Tour jumped: settle live calls the log already decides, drop the rest, forget windows (the overs between were skipped), keep what was earned.
+      return { ...(action.events ? settleLive(state, action.events) : state), processed: action.processed, window: null, live: [], skipped: null };
     default:
       return state;
   }

@@ -10,6 +10,11 @@ import { parseCricsheet } from './cricsheet.js';
 import { createReplayFeed } from './feed.js';
 import { createSyncedFeed } from './syncFeed.js';
 
+/** The Demo Tour's feed: the same match and engine, plus jumping (seek) and a 60x speed. */
+export function createDemoFeed() {
+  return createReplayFeed(parseCricsheet(matchJson), { history, overHistogram, overOutcomes, milestoneData, tossData, seekable: true, speeds: [1, 10, 30, 60] });
+}
+
 export function createCurrentFeed() {
   return createReplayFeed(parseCricsheet(matchJson), { history, overHistogram, overOutcomes, milestoneData, tossData });
 }
