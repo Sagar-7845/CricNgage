@@ -21,7 +21,7 @@ import { bigMoments, starSummary } from './match/starPicks.js';
 import { settleToss, tossVerdict } from './match/toss.js';
 import { WINDOW_SECONDS, callReducer, createCallState, overOutcome, probabilities, tallyCalls, verdictView } from './match/overCall.js';
 import { batterSide, overInnings, realOver, roleFor, settleOver } from './match/over.js';
-import { loadPoints, loadTeam, savePoints, saveTeam } from './match/preferences.js';
+import { loadPoints, loadTeam, savePoints, saveTeam, teamCode, teamSlug } from './match/preferences.js';
 import { scoreboard } from './match/stats.js';
 import { createTriggerState, stepTriggers } from './match/triggers.js';
 import { useMatchFeed } from './hooks/useMatchFeed.js';
@@ -32,7 +32,17 @@ import { ResultScreen } from './components/ResultScreen.jsx';
 import { SettingsSheet } from './components/SettingsSheet.jsx';
 import { StartScreen } from './components/StartScreen.jsx';
 import { LiveStrip } from './components/room/LiveStrip.jsx';
-import { MatchRoom } from './components/room/MatchRoom.jsx';
+import { AppShell } from './layout/AppShell.jsx';
+import { useBreakpoint } from './layout/useBreakpoint.js';
+import { usePage } from './layout/usePage.js';
+import { useRivalryTheme } from './theme/useRivalryTheme.js';
+import { MatchCentre, ScoreColumn } from './components/pages/MatchCentre.jsx';
+import { MatchTimeline } from './components/pages/KeyEvents.jsx';
+import { PlayPage } from './components/pages/PlayPage.jsx';
+import { CallsPage } from './components/pages/CallsPage.jsx';
+import { RoomPage } from './components/pages/RoomPage.jsx';
+import { CollapsiblePanel, SidePanel } from './components/pages/SidePanel.jsx';
+import { IconCalls, IconHome, IconMatch, IconPlay, IconRoom } from './components/icons.jsx';
 import { CallVerdict } from './components/call/CallVerdict.jsx';
 import { CallPrompt, NextOverCallSheet } from './components/room/NextOverCall.jsx';
 import { OverResult } from './components/room/OverResult.jsx';
@@ -46,14 +56,12 @@ import { StarStrip } from './components/prematch/StarStrip.jsx';
 import { createRoomChallenge, roleIn, settleRoomChallenge } from './rooms/roomChallenge.js';
 import { overPoints } from './rooms/scores.js';
 import { unreadCount } from './rooms/chat.js';
-import { ChatTab } from './components/rooms/ChatTab.jsx';
 import { ChallengeSheet, pendingChallenge } from './components/rooms/ChallengeSheet.jsx';
-import { FinalStandings, LeaderboardTab } from './components/rooms/LeaderboardTab.jsx';
+import { FinalStandings } from './components/rooms/LeaderboardTab.jsx';
 import { RoomDuelScreen } from './components/rooms/RoomDuelScreen.jsx';
 import { RoomPanel } from './components/rooms/RoomPanel.jsx';
 import { DemoRoomPanel } from './components/rooms/DemoRoomPanel.jsx';
 import { RoomsPanel } from './components/rooms/RoomEntry.jsx';
-import { TabBar } from './components/rooms/TabBar.jsx';
 import { contestTitle, momentCopy } from './components/room/moments.js';
 
 const VISIBLE_MOMENTS = 3;
@@ -461,7 +469,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
       });
     }
     setTourStep(i);
-    setTab(step.tab ?? 'match');
+    setPage(step.tab ?? 'match');
     if (step.stage === 'matchup') {
       const m = tourMatchup(timeline);
       if (m) jumpTo(m.position);
@@ -493,83 +501,132 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
     />
   ) : null;
 
-  // Room tabs: Match, Chat, Leaderboard, Calls.
-  const [tab, setTab] = useState('match');
+  // Pages: Match centre, Play, Calls and Room (the URL hash keeps them, so back works).
+  const bp = useBreakpoint();
+  const [page, setPage] = usePage('match');
+  useRivalryTheme(feed.info.teams, team);
   const [readTs, setReadTs] = useState(() => (session ? session.feed.serverNow() : 0));
   const markRead = useCallback((ts) => setReadTs((r) => Math.max(r, ts)), []);
-  const unread = session && tab !== 'chat' ? unreadCount(session.messages, readTs, session.me) : 0;
+  // The chat marks messages read while it is on screen, so this is zero then.
+  const unread = session ? unreadCount(session.messages, readTs, session.me) : 0;
   const matchOver = events.some((e) => e.type === 'match-end');
   const [finalOpen, setFinalOpen] = useState(false);
   useEffect(() => {
     if (session && matchOver) setFinalOpen(true);
   }, [session, matchOver]);
+  const openNow = Boolean(calls.window || milestones.window || captain.window || drs.current);
 
+  const roomsEntry = session || demo ? null : <RoomsPanel available={rooms.available} onCreate={rooms.onCreate} onJoin={rooms.onJoin} />;
   const needTeam = screen.name === 'room' && team === null && !session && !demo;
-  const inRoomTabs = Boolean(session) && screen.name === 'room';
+  const inShell = screen.name === 'room' && !needTeam;
+  const homeAction = demo ? demo.onExit : session ? null : rooms?.onHome;
+  const chatInPanel = bp !== 'narrow';
 
   return (
-    <div className={`app${inRoomTabs ? ' app--tabs' : ''}`}>
-      {screen.name !== 'room' && <LiveStrip sb={sb} status={status} />}
+    <div className="app">
+      {(screen.name !== 'room' || (inShell && page !== 'match' && bp !== 'wide')) && <LiveStrip sb={sb} status={status} />}
       <CallPrompt calls={{ skipped: calls.skipped ?? milestones.skipped ?? captain.skipped ?? drs.skipped }} blocked={overDuelOn} />
 
       {needTeam && <TeamPicker info={feed.info} onPick={chooseTeam} />}
 
-      {inRoomTabs && tab === 'chat' && <ChatTab room={session} onRead={markRead} />}
-      {inRoomTabs && tab === 'board' && <LeaderboardTab standings={session.standings} me={session.me} matchOver={matchOver} />}
-      {inRoomTabs && tab === 'calls' && (
-        <main className="screen tabscreen">
-          <header className="room__head">
-            <h1 className="room__title"><span className="tape-tag">Calls</span></h1>
-          </header>
-          <PointsSummary total={ledger.total} breakdown={ledger.breakdown} open />
-          <CallsLog calls={calls} open />
-          <MilestoneLog milestones={milestones} />
-        </main>
-      )}
-
-      {screen.name === 'room' && !needTeam && (!session || tab === 'match') && (
-        <MatchRoom
-          feed={feed}
-          info={feed.info}
-          sb={sb}
-          events={events}
-          status={status}
-          team={team}
-          onChangeTeam={session ? null : () => chooseTeam(null)}
-          roomPanel={session ? (session.demo ? <DemoRoomPanel room={session} invite={demo?.invite} /> : <RoomPanel room={session} onLeave={rooms.onLeave} />) : null}
-          roomsPanel={session || demo ? null : <RoomsPanel available={rooms.available} onCreate={rooms.onCreate} onJoin={rooms.onJoin} />}
-          showCallsLog={!session}
-          pointsPanel={<PointsSummary key={onResult ? 'open' : 'closed'} total={ledger.total} breakdown={ledger.breakdown} open={Boolean(onResult)} />}
-          demoBar={demoBar}
-          onHome={demo ? null : rooms?.onHome}
-          moments={visibleMoments}
-          onMoment={onMoment}
-          onDismiss={(m) => setDismissed((d) => [...d, m.id])}
-          onSolo={() => setScreen({ name: 'solo' })}
-          onOpenSettings={openSettings}
-          announce={announce}
-          calls={calls}
-          callProbs={callProbs}
-          milestones={feed.milestoneData ? milestones : null}
-          extraLock={Boolean(drs.current)}
-          reviewButton={reviews.fan ? <ReviewTakenButton fan={reviews.fan} /> : null}
-          prematch={
-            started || !feed.tossData ? null : (
-              <PreMatch
-                info={feed.info}
-                tossData={feed.tossData}
-                toss={pre.toss}
-                star={pre.star}
-                onToss={(toss) => changePre({ toss })}
-                onStar={(star) => changePre({ star })}
-                room={session ? { createdAt: session.createdAt, isHost: session.isHost, now: feed.serverNow } : null}
-                onStart={() => feed.play()}
-              />
-            )
+      {inShell && (
+        <AppShell
+          bp={bp}
+          page={page}
+          onPage={setPage}
+          title={{ match: 'Match centre', play: 'Play', calls: 'Calls', room: session?.demo ? 'Demo room' : 'Room' }[page]}
+          onSettings={openSettings}
+          banner={demoBar}
+          nav={[
+            ...(homeAction ? [{ id: 'home', label: 'Home', icon: <IconHome />, onClick: homeAction }] : []),
+            { id: 'match', label: 'Match', icon: <IconMatch />, badge: openNow, badgeLabel: 'A call is open' },
+            { id: 'play', label: 'Play', icon: <IconPlay /> },
+            { id: 'calls', label: 'Calls', icon: <IconCalls /> },
+            { id: 'room', label: 'Room', icon: <IconRoom />, badge: unread, badgeLabel: `${unread} unread` },
+          ]}
+          headerExtra={
+            <p className="backing" data-team={teamSlug(team)}>
+              <span className="team-dot" aria-hidden="true" />
+              <span>You back <strong>{teamCode(team)}</strong></span>
+              {!session && <button type="button" className="backing__change" onClick={() => chooseTeam(null)}>Change</button>}
+            </p>
           }
-          tossLine={started ? <TossLine real={realToss} settled={tossSettled} /> : null}
-          starStrip={started && (star.captain || star.vice) ? <StarStrip summary={star} /> : null}
-        />
+          left={
+            bp === 'wide' ? (
+              <ScoreColumn info={feed.info} sb={sb} calls={calls} callProbs={callProbs} milestones={feed.milestoneData ? milestones : null} tossLine={started ? <TossLine real={realToss} settled={tossSettled} /> : null} starStrip={started && (star.captain || star.vice) ? <StarStrip summary={star} /> : null}>
+                <MatchTimeline events={events} status={status} />
+              </ScoreColumn>
+            ) : null
+          }
+          right={bp === 'wide' ? <SidePanel room={session} onRead={markRead} empty={roomsEntry} /> : null}
+          aside={bp === 'mid' ? <CollapsiblePanel unread={unread}>{() => <SidePanel room={session} onRead={markRead} empty={roomsEntry} />}</CollapsiblePanel> : null}
+          footer={
+            <p className="shell__credit">
+              Ball-by-ball data from <a href="https://cricsheet.org" target="_blank" rel="noreferrer">Cricsheet</a>, ODC-By 1.0.
+            </p>
+          }
+        >
+          {page === 'match' && (
+            <MatchCentre
+              feed={feed}
+              info={feed.info}
+              sb={sb}
+              events={events}
+              status={status}
+              team={team}
+              calls={calls}
+              callProbs={callProbs}
+              milestones={feed.milestoneData ? milestones : null}
+              extraLock={Boolean(drs.current)}
+              reviewButton={reviews.fan ? <ReviewTakenButton fan={reviews.fan} /> : null}
+              showScore={bp !== 'wide'}
+              moments={visibleMoments}
+              onMoment={onMoment}
+              onDismiss={(m) => setDismissed((d) => [...d, m.id])}
+              onPlayPage={() => setPage('play')}
+              announce={announce}
+              prematch={
+                started || !feed.tossData ? null : (
+                  <PreMatch
+                    info={feed.info}
+                    tossData={feed.tossData}
+                    toss={pre.toss}
+                    star={pre.star}
+                    onToss={(toss) => changePre({ toss })}
+                    onStar={(star) => changePre({ star })}
+                    room={session ? { createdAt: session.createdAt, isHost: session.isHost, now: feed.serverNow } : null}
+                    onStart={() => feed.play()}
+                  />
+                )
+              }
+              tossLine={started ? <TossLine real={realToss} settled={tossSettled} /> : null}
+              starStrip={started && (star.captain || star.vice) ? <StarStrip summary={star} /> : null}
+            />
+          )}
+          {page === 'play' && (
+            <PlayPage moments={visibleMoments} team={team} events={events} onMoment={onMoment} onDismiss={(m) => setDismissed((d) => [...d, m.id])} onSolo={() => setScreen({ name: 'solo' })} />
+          )}
+          {page === 'calls' && <CallsPage ledger={ledger} calls={calls} milestones={feed.milestoneData ? milestones : null} openNow={openNow} />}
+          {page === 'room' && (
+            <RoomPage
+              room={session}
+              onRead={markRead}
+              matchOver={matchOver}
+              chatInPanel={chatInPanel}
+              members={session ? (session.demo ? <DemoRoomPanel room={session} invite={demo?.invite} /> : <RoomPanel room={session} onLeave={rooms.onLeave} />) : null}
+              solo={bp === 'narrow' ? roomsEntry : (
+                <section className="group" aria-labelledby="rm-h">
+                  <h2 id="rm-h" className="group__title">Watch with friends</h2>
+                  <ul className="bullets">
+                    <li>Everyone sees the same ball</li>
+                    <li>Chat and a shared leaderboard</li>
+                    <li>Create or join a room in the side panel</li>
+                  </ul>
+                </section>
+              )}
+            />
+          )}
+        </AppShell>
       )}
 
       {screen.name === 'solo' && (
@@ -667,8 +724,6 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
           onSkip={() => setTourStep(null)}
         />
       )}
-
-      {inRoomTabs && <TabBar tab={tab} onTab={setTab} unread={unread} />}
 
       {session && (
         <ChallengeSheet

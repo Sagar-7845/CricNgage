@@ -20,7 +20,7 @@ export function TopThree({ ranking, me }) {
   );
 }
 
-function Standings({ standings, me, final }) {
+export function Standings({ standings, me, final }) {
   const { ranking, teams } = standings;
   return (
     <>
@@ -56,7 +56,40 @@ function Standings({ standings, me, final }) {
 }
 
 /** The room leaderboard: live while the match is on, final standings once it ends. */
-export function LeaderboardTab({ standings, me, matchOver }) {
+/** A compact leaderboard for the side panel: the top five and the team totals. */
+export function CompactBoard({ standings, me }) {
+  const top = standings.ranking.slice(0, 5);
+  return (
+    <section className="compact-board" aria-labelledby="cb-h">
+      <h2 id="cb-h" className="group__title">Leaderboard</h2>
+      <ol className="compact-board__list">
+        {top.map((r) => (
+          <li key={r.id} data-team={teamSlug(r.team ?? '')} className={r.id === me ? 'is-me' : ''}>
+            <span className="compact-board__rank">{r.rank}</span>
+            <span className="team-dot" aria-hidden="true" />
+            <span className="compact-board__name">{r.nickname}</span>
+            <span className="compact-board__pts">{r.total}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="compact-board__teams">
+        {standings.teams.map((t) => (
+          <span key={t.team} data-team={teamSlug(t.team)}><span className="team-dot" aria-hidden="true" /> {teamCode(t.team)} <strong>{t.total}</strong></span>
+        ))}
+      </p>
+    </section>
+  );
+}
+
+export function LeaderboardTab({ standings, me, matchOver, embedded = false }) {
+  if (embedded) {
+    return (
+      <section className="group" aria-label="Player ranking">
+        <h2 className="group__title">{matchOver ? 'Final standings' : 'Leaderboard'}</h2>
+        <Standings standings={standings} me={me} final={matchOver} />
+      </section>
+    );
+  }
   return (
     <main className="screen tabscreen">
       <header className="room__head">

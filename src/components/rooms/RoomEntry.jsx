@@ -12,7 +12,7 @@ export function RoomsPanel({ available, onCreate, onJoin }) {
     return (
       <section className="panel rooms-panel" aria-labelledby="rooms-h">
         <h3 id="rooms-h" className="solo__title">Rooms unavailable</h3>
-        <p className="solo__text">Watching together needs an online connection that is not set up here. Everything else works on your own.</p>
+        <p className="solo__text">Rooms are not set up here. Everything else works solo.</p>
       </section>
     );
   }
@@ -28,7 +28,7 @@ export function RoomsPanel({ available, onCreate, onJoin }) {
   return (
     <section className="panel rooms-panel" aria-labelledby="rooms-h">
       <h3 id="rooms-h" className="solo__title">Watch with friends</h3>
-      <p className="solo__text">Make a room, share the link, and everyone sees the same ball, with chat and a leaderboard.</p>
+      <p className="solo__text">Share a link. Everyone sees the same ball.</p>
       <button type="button" className="btn btn--primary btn--wide" onClick={onCreate}>Create a room</button>
       <form className="join" onSubmit={join}>
         <label className="join__label" htmlFor="join-code">Have a code?</label>

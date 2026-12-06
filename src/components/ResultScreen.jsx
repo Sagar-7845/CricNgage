@@ -85,7 +85,7 @@ export function ResultScreen({ match, reads, onRematch, onOpenSettings, onBack }
         <button type="button" className="btn btn--primary btn--wide" onClick={onRematch}>Rematch</button>
         {onBack && (
           <button type="button" className="btn btn--ghost btn--wide" onClick={onBack}>
-            Back to Match Room
+            Back to match
           </button>
         )}
         <button type="button" className="btn btn--ghost btn--wide" aria-haspopup="dialog" onClick={onOpenSettings}>

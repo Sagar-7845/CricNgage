@@ -29,7 +29,7 @@ export function MilestoneCallSheet({ milestones, onChoose, onLock, onExpire }) {
     <CallSheet
       window={w}
       title={w ? `Milestone Call, overs ${w.completed + 1} to ${w.completed + 3}` : ''}
-      subtitle="Replay is at 1x. Each call settles when it is decided. Tap again to take a call back."
+      subtitle="Tap a call again to take it back."
       onExpire={onExpire}
       onClose={onLock}
       action={{ label: n > 0 ? `Lock my calls (${n})` : 'No calls this time', variant: n > 0 ? 'primary' : 'ghost', onClick: onLock }}
@@ -63,7 +63,7 @@ export function MilestoneLog({ milestones }) {
       </summary>
       {milestones.history.length === 0 && milestones.live.length === 0 ? (
         <p className="game-area__empty">
-          In the middle overs, a window opens before overs 7, 10 and 13 with a few yes or no calls: a batter reaching 50, a partnership reaching 50, a team total. A right call earns 10 divided by its chance. Points only.
+          Yes or no calls open before overs 7, 10 and 13.
         </p>
       ) : (
         <ul className="calls-log__list">

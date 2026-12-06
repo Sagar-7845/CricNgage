@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import { shareLink } from '../../rooms/code.js';
 import { teamCode, teamSlug } from '../../match/preferences.js';
 
-export const DEMO_BANNER = "Demo room: you're watching with 4 simulated fans. In Live Match, friends join through a shared link.";
+export const DEMO_POINTS = ['Real IPL match, replayed', '4 simulated fans join you', 'Jump to any stage'];
 
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -46,7 +46,7 @@ function InviteFriend({ invite }) {
     }
   }
   if (!invite.available) {
-    return <p className="rules__note">Real rooms are not set up on this copy of CricNgage (no Firebase settings), so "Invite a real friend" is unavailable. The demo room above works without them.</p>;
+    return <p className="rules__note">Real rooms are not set up here, so inviting a friend is unavailable.</p>;
   }
   return (
     <div className="invite">
@@ -58,7 +58,7 @@ function InviteFriend({ invite }) {
       {state.error && <p className="form__error" role="alert">{state.error}</p>}
       {state.phase === 'ready' && (
         <div className="invite__box">
-          <p className="rules__note">A real room, {state.code}, now exists. Send this link or let a friend scan the code. They join as a fan; you can open the room on this device too.</p>
+          <p className="rules__note">Real room created. Share the link or QR code.</p>
           <p className="room-card__code" aria-label={`Room code ${state.code.split('').join(' ')}`}>{state.code}</p>
           <p className="invite__link"><a href={link}>{link}</a></p>
           <Qr link={link} />
@@ -72,7 +72,7 @@ function InviteFriend({ invite }) {
   );
 }
 
-/** The Demo room card on the Match tab: the banner, the four bots by team, and the invite button. */
+/** The demo room card on the Room page: the short points, the four bots by team, and the invite button. */
 export function DemoRoomPanel({ room, invite }) {
   return (
     <section className="panel room-card room-card--demo" aria-labelledby="room-h">
@@ -81,7 +81,9 @@ export function DemoRoomPanel({ room, invite }) {
           <h2 id="room-h" className="panel__title">Demo room</h2>
         </div>
       </div>
-      <p className="demo-banner" role="note">{DEMO_BANNER}</p>
+      <ul className="demo-points" aria-label="About the demo room">
+        {DEMO_POINTS.map((p) => <li key={p}>{p}</li>)}
+      </ul>
       {room.groups.map((g) => (
         <div key={g.team} className="members" data-team={teamSlug(g.team)}>
           <h3 className="members__team">

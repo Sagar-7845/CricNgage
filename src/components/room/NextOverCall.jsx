@@ -46,7 +46,7 @@ export function NextOverCallSheet({ calls, probs, onChoose, onLock, onExpire, hi
     <CallSheet
       window={w}
       title={w ? `Call ${overName(w).toLowerCase()}` : ''}
-      subtitle="Replay is at 1x. Tap again to take a call back."
+      subtitle="Tap a call again to take it back."
       onExpire={onExpire}
       onClose={onLock}
       action={{ label: n > 0 ? `Lock my calls (${n})` : 'No calls this over', variant: n > 0 ? 'primary' : 'ghost', onClick: onLock }}
@@ -76,7 +76,7 @@ export function CallsLog({ calls, open = false }) {
       </summary>
       {calls.history.length === 0 ? (
         <p className="game-area__empty">
-          A call window opens at the end of every over: call the next over's runs, a wicket and a boundary. A right call earns 10 divided by its chance. Points only.
+          A call opens after every over.
         </p>
       ) : (
         <ul className="calls-log__list">

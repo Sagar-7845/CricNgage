@@ -1,26 +1,24 @@
-import { useEffect, useRef } from 'react';
 import { shortName } from '../../match/cricsheet.js';
 import { realOver } from '../../match/over.js';
-import { teamCode, teamSlug } from '../../match/preferences.js';
+import { teamSlug } from '../../match/preferences.js';
 import { phaseNow } from '../../match/phases.js';
 import { overs } from '../../match/stats.js';
-import { LiveMilestonesChip, MilestoneLog } from './MilestoneCall.jsx';
+import { LiveMilestonesChip } from './MilestoneCall.jsx';
 import { FlapBoard } from '../SplitFlap.jsx';
 import { momentCopy } from './moments.js';
-import { CallsLog, LockedCallsChip } from './NextOverCall.jsx';
-import { ReplayControls, Ticker } from './ReplayParts.jsx';
+import { LockedCallsChip } from './NextOverCall.jsx';
 
-function formatDate(iso) {
+export function formatDate(iso) {
   if (!iso) return '';
   return new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
-function LiveBoard({ info, sb, calls, callProbs, milestones }) {
+export function LiveBoard({ info, sb, calls, callProbs, milestones }) {
   if (!sb.started) {
     return (
       <section className="live" aria-label="Live scoreboard">
         <p className="live__teams">{info.teams.join(' v ')}</p>
-        <p className="live__waiting">Not started. Press Play to start the replay.</p>
+        <p className="live__waiting">Not started yet.</p>
       </section>
     );
   }
@@ -94,7 +92,7 @@ function LiveBoard({ info, sb, calls, callProbs, milestones }) {
   );
 }
 
-function MomentCard({ moment, primary, team, events, onAct, onDismiss }) {
+export function MomentCard({ moment, primary, team, events, onAct, onDismiss }) {
   const copy = momentCopy(moment, { team });
   const overDone = moment.type === 'matchup' && realOver(events, moment).finished;
   return (
@@ -102,7 +100,7 @@ function MomentCard({ moment, primary, team, events, onAct, onDismiss }) {
       <p className="moment__kicker">{copy.kicker}</p>
       <h3 className="moment__title">{copy.title}</h3>
       {primary && copy.lines.map((l) => <p key={l} className="moment__line">{l}</p>)}
-      {primary && overDone && <p className="moment__note">That over has already been bowled. You can still play it against the real result.</p>}
+      {primary && overDone && <p className="moment__note">Already bowled. You can still play it.</p>}
       <div className="moment__actions">
         <button type="button" className={`btn ${primary ? 'btn--primary' : 'btn--ghost'} btn--s`} onClick={() => onAct(moment)}>
           {copy.action}
@@ -112,98 +110,5 @@ function MomentCard({ moment, primary, team, events, onAct, onDismiss }) {
         </button>
       </div>
     </article>
-  );
-}
-
-/** Home screen: live scoreboard, replay controls, ticker, moments and the solo duel. */
-export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, moments, onMoment, onDismiss, onSolo, onOpenSettings, announce, calls, callProbs, roomPanel = null, roomsPanel = null, showCallsLog = true, prematch = null, tossLine = null, starStrip = null, milestones = null, pointsPanel = null, demoBar = null, onHome = null, reviewButton = null, extraLock = false }) {
-  const headingRef = useRef(null);
-  useEffect(() => {
-    headingRef.current?.focus();
-  }, []);
-
-  return (
-    <main className="screen room">
-      <header className="room__head">
-        <h1 className="room__title" ref={headingRef} tabIndex={-1}>
-          <span className="tape-tag">Match Room</span>
-        </h1>
-        <span className="room__head-actions">
-          {onHome && (
-            <button type="button" className="btn btn--ghost btn--s" onClick={onHome}>
-              Home
-            </button>
-          )}
-          <button type="button" className="btn btn--ghost btn--s" aria-haspopup="dialog" onClick={onOpenSettings}>
-            Settings
-          </button>
-        </span>
-      </header>
-
-      <p className="backing" data-team={teamSlug(team)}>
-        <span className="team-dot" aria-hidden="true" />
-        <span>You back <strong>{teamCode(team)}</strong></span>
-        {onChangeTeam && <button type="button" className="backing__change" onClick={onChangeTeam}>Change</button>}
-      </p>
-
-      {demoBar}
-      {roomPanel}
-
-      <div className="replay-banner">
-        <span className="replay-banner__tag">Replay of a real match</span>
-        <span className="replay-banner__meta">
-          {info.event}
-          {info.matchNumber ? `, match ${info.matchNumber}` : ''} · {formatDate(info.date)}
-          {info.venue ? ` · ${info.venue}` : ''}
-        </span>
-      </div>
-
-      {prematch}
-      {!prematch && (
-        <>
-          <LiveBoard info={info} sb={sb} calls={calls} callProbs={callProbs} milestones={milestones} />
-          {tossLine}
-          {starStrip}
-          <ReplayControls feed={feed} status={status} speedLocked={Boolean(calls?.window || milestones?.window || extraLock)} />
-          {reviewButton}
-          <Ticker events={events} />
-        </>
-      )}
-
-      <section className="game-area" aria-labelledby="moments-h">
-        <h2 id="moments-h" className="panel__title">Moments</h2>
-        {moments.length === 0 ? (
-          <p className="game-area__empty">
-            Moments appear here when a big bowler-batter contest starts, the game goes quiet, or the innings breaks.
-          </p>
-        ) : (
-          moments.map((m, i) => (
-            <MomentCard key={m.id} moment={m} primary={i === 0} team={team} events={events} onAct={onMoment} onDismiss={onDismiss} />
-          ))
-        )}
-
-        <div className="solo">
-          <div>
-            <h3 className="solo__title">Friendly duel</h3>
-            <p className="solo__text">Two innings of six balls against the AI. Any time.</p>
-          </div>
-          <button type="button" className="btn btn--ghost btn--s" onClick={onSolo}>
-            Play
-          </button>
-        </div>
-      </section>
-
-      {roomsPanel}
-
-      {pointsPanel}
-      {callProbs && showCallsLog && <CallsLog calls={calls} />}
-      {milestones && showCallsLog && <MilestoneLog milestones={milestones} />}
-
-      <p className="room__credit">
-        Ball-by-ball data from <a href="https://cricsheet.org" target="_blank" rel="noreferrer">Cricsheet</a>, ODC-By 1.0.
-      </p>
-
-      <p className="sr-only" aria-live="polite">{announce}</p>
-    </main>
   );
 }

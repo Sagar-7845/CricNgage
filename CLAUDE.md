@@ -4,6 +4,7 @@ A companion web app for friends watching a live cricket match together. It is bu
 
 ## Status
 
+- **Phase 6a (done): Floodlit Rivalry theme, pages, responsive layout.** The UI is themed by the two teams (and your team as the accent), split into Match centre, Play, Calls and Room pages with a bottom tab bar or a left rail, a three-column layout from 1200 px, a slim demo bar with a Timeline drawer, a landing screen and shorter copy. No game logic, scoring or data changed. See "Design system: Floodlit Rivalry".
 - **Phase 5c (done): context-aware odds, death-over sheet, demo room.** Next Over Call odds depend on the phase, wickets fallen and innings; the death overs have their own four run bands; bowling-side fans get Captain's Call and Next Over Call together in one "Death over" sheet; the Demo Tour now runs inside a simulated room with four bot fans. See "Phase 5c".
 - **Phase 5b (done): DRS Call, Captain's Call, real-time locking.** Reviews pause the replay and open a 20-second DRS Call with a heartbeat, a third-umpire reveal and time-decayed points; the Demo Tour adds 4 simulated reviews from a separate overlay. Fans of the bowling side get Captain's Call in overs 16 to 20, judged by a model trained on past IPL matches. In rooms the review lock is enforced by the database rules. See "Phase 5b" and "Going live".
 - **Phase 5a.1 (done): points ledger, Live and Demo modes.** One points ledger (`points/ledger.js`) is the only source of truth for points: totals, the room leaderboard and the per-feature breakdown are all derived from it. The home screen offers **Live Match** (the existing experience, with rooms) and **Demo Tour** (solo, for reviewers, with a stage bar, a timeline scrubber and a guided tour).
@@ -69,6 +70,8 @@ src/
     useRoom.js             React hook for one room: subscriptions, host hand-over, chat, awards
     syncReplay.js          shared replay clock: position from { position, speed, playing, at }
     members.js scores.js chat.js roomChallenge.js code.js identity.js preferences.js   pure, tested
+  theme/                   rivalry.js (theme from the teams), useRivalryTheme.js, theme.test.js (WCAG AA)
+  layout/                  AppShell.jsx, useBreakpoint.js, usePage.js (hash routes)
   hooks/useMatchFeed.js    subscribe React to a MatchFeed
   hooks/useReviews.js      DRS Call glue: pause, held-back ball, room locking, hidden calls, "Review taken!"
   MatchApp.jsx             the match companion (solo, or a room via the `session` prop)
@@ -76,9 +79,11 @@ src/
     room/                  Match Room, contest setup, comparison, live strip, Next Over Call, Milestone Call
     prematch/              pre-match screen (Toss Call, Star Picks) and the live Star Picks strip
     call/                  reusable call UI: CallSheet, CallVerdict, CallChip, Heartbeat
-    rooms/                 room UI: entry, room card, tab bar, chat, leaderboard, challenge sheet, room duel
+    rooms/                 room UI: entry, room card, chat, leaderboard, challenge sheet, room duel
+    pages/                 Match centre, Play, Calls, Room pages, side panel, key events
   styles/
-    theme.css              THE single source of colours, fonts, spacing and motion tokens
+    theme.css              THE single source of colours, fonts, spacing and motion tokens (Floodlit Rivalry)
+    shell.css              the app frame, pages, demo bar and landing screen (tokens only)
     app.css                component styles. Uses theme variables only.
 ```
 
@@ -123,7 +128,7 @@ src/
 - **Two-player Challenge** (`roomChallenge.js`): the opener sends a claim, in their real role, to one online player backing the other team. They accept, counter once, or decline; the opener accepts or declines the counter. The agreed duel is one innings of the real over's remaining balls (`createMatch` format `over`), each player on their own phone. Picks are committed as a hash of pick plus a random salt, and revealed only after both have committed, so nobody sees the other's number early. A reveal that does not match its commit is ignored. If the other player goes offline for 6 seconds (or never picks and you tap the button), this phone plays the AI's picks for them (`takeoverPick`, flagged `ai`). A phone counts a pick only after the reveal checks out; picks have 10 seconds, then a random number is committed.
 - **Next Over Call in rooms**: locked calls are written to `calls/{innings-over}/{id}`; the verdict pop-up shows how many in the room got each call right (`tallyCalls`).
 - **Chat** (`chat.js`): up to 300 characters, a simple whole-word bad-word filter (masks with asterisks), one message per second per player, latest 100 messages in time order. Each message shows nickname, a small team accent and the over.ball when it was sent (for example 14.3). Six reactions send instantly. The host posts small system cards for wickets, sixes and reviews (reviews come from Cricsheet's `review` field when a match has them; the bundled match has none), and any phone posts a card for a room game result. Cards have fixed keys, so duplicates overwrite themselves. The Chat tab shows an unread count; the list auto-scrolls unless you have scrolled up, with a "new messages" pill; a top-3 strip sits above it.
-- **Navigation**: in a room a bottom tab bar has Match, Chat, Leaderboard and Calls. Call sheets, verdicts and challenge sheets appear over any tab. Duels and results are full screens without the bar. No call sheet or verdict opens during a duel.
+- **Navigation**: in a room the pages are Match, Play, Calls and Room (chat, leaderboard, members); see the design system. Call sheets, verdicts and challenge sheets appear over any tab. Duels and results are full screens without the bar. No call sheet or verdict opens during a duel.
 - **Emoji exception**: the six chat reactions are emoji on request. Nothing else in the UI uses emoji.
 - **Testing**: pure room logic (codes, members and host, shared clock, scores, chat limits, challenge reveal, takeover) is unit tested. The database adapter is exercised by hand with two browser windows. Do not leave a dev server running while the tests run if they start failing with "reading 'config'": clear `node_modules/.vitest-cache` and re-run.
 
@@ -217,49 +222,70 @@ The replay is a stand-in for a live match. This is how live would work; only the
 
 ---
 
-## Design system: Floodlit Gully
+## Design system: Floodlit Rivalry
 
-All UI work must follow this system. Indian street cricket under stadium floodlights: a taped tennis ball, chalk creases drawn on a dark pitch, a hand-turned scoreboard, a burst of light when someone clears the rooftops.
+Formerly "Floodlit Gully". Indian street cricket under stadium floodlights, now themed by the rivalry on the pitch: a night-sky base, the two teams' colours, and the team you back as your own accent. All UI work follows this system.
+
+### Theme (`src/theme/rivalry.js`, tokens in `src/styles/theme.css`)
+
+- **Derived from the match.** `themeFor(teams, supported)` returns `{ a, b, me }` (team slugs); `applyTheme` writes them on the root as `data-team-a`, `data-team-b` and `data-me`, and `useRivalryTheme` does this from the Home screen and from `MatchApp`. Team A is the team you back (so the gradient reads from your side), team B the other; before you choose, the match's second team leads. `theme.css` holds the colours per team slug; `rivalry.js` has no colours.
+- **Team tokens** (each has `fill`, `ink` for text on the fill, and `text` for text on the night base): Mumbai `--c-mi-*` (blue `#004BA0`, gold `--c-mi-gold`), Chennai `--c-csk-*` (yellow `#F9CD05`), and `--c-default-*` for any other team. To add a team: a block of tokens, a `data-team-a`, `data-team-b` and `data-me` rule, and its slug in `THEMED` in `rivalry.js`.
+- **Your accent**: `--c-accent` (fills: buttons, active tab edge), `--c-accent-ink` (text on those fills), `--c-accent-text` (the accent as text, lines and icons on the dark base), `--c-accent-2` (a small second accent: Mumbai gold). Older rules using `--c-ball` and `--c-ball-ink` resolve to the accent.
+- **Rivalry gradient** (`--rivalry-gradient`, `--rivalry-wash`): sparingly, on the Home hero and as a thin edge on the live scoreboard and the rail wordmark. Never behind blocks of text.
+- **No logos or official marks.** Real team names from the match data only.
+- **Contrast**: `src/theme/theme.test.js` reads `theme.css` and checks WCAG AA (4.5:1) for cream and chalk text on every base, leather red text, cream on the leather fill, and each team's ink on its fill and its text colour on the base. Change a colour, then run the test.
 
 ### Colour (CSS variables in `src/styles/theme.css`)
 
 | Token | Value | Use |
 |---|---|---|
-| `--c-pitch` | `#0B1410` | page background, night-pitch green-black |
-| `--c-surface` | `#121F19` | cards, panels |
-| `--c-surface-raised` | `#1A2A22` | buttons, raised tiles |
-| `--c-line` | `#2A3D33` | borders, dividers |
-| `--c-cream` | `#F4EFD9` | primary text, floodlight cream |
-| `--c-chalk` | `#9DA69C` | secondary text, muted chalk grey |
-| `--c-ball` | `#C8F02E` | primary action, tennis-ball yellow-green |
-| `--c-ball-ink` | `#0B1410` | text on ball-coloured fills |
-| `--c-leather` | `#C2272D` | wickets, danger, leather red |
+| `--c-pitch` | `#080E1F` | page background, night sky tinted deep navy |
+| `--c-surface` | `#0F1830` | cards, panels |
+| `--c-surface-raised` | `#17223F` | buttons, raised tiles |
+| `--c-line` | `#26345A` | dividers |
+| `--c-cream` | `#F4EFD9` | primary text, floodlight cream (neutral) |
+| `--c-chalk` | `#A3AECB` | secondary text |
+| `--c-leather` / `--c-leather-text` | `#C2272D` / `#FF7B80` | wickets and danger: fills / text |
+| `--c-accent*` | per team | the team you back (see above) |
 
-Never hard-code colours in components or `app.css`; add a token to `theme.css` instead.
+Never hard-code colours in components or CSS; add a token to `theme.css` instead.
 
 ### Type
 
-- **Big Shoulders Display** (`--font-display`): scores, numbers, headings, button digits. Tall, condensed, uppercase for labels.
-- **DM Sans** (`--font-body`): body copy, helper text.
-- Both load from Google Fonts in `index.html`.
+- **Big Shoulders Display** (`--font-display`): scores, numbers, headings, button labels. Sentence case, no forced capitals.
+- **DM Sans** (`--font-body`): body copy, helper text. Both load from Google Fonts in `index.html`.
 
-### Signature details
+### Spacing, cards and hierarchy
 
-- **Split-flap flip** whenever a number is revealed (picks, runs, stats): use the `SplitFlap` component.
-- **Floodlight glow pulse** on a six: a soft radial bloom from the top of the screen.
-- **Chalk crease lines**: faint cream lines on the background and as section dividers.
-- **Tape-stripe accents**: diagonal stripes like insulation tape on a tennis ball or bat grip, used sparingly on headers and primary panels.
+- **Spacing scale**: 4, 8, 12, 16, 24, 32, 48 (`--space-1` to `--space-7`). No other gaps or paddings.
+- **Fewer boxes**: group related information with spacing and a thin divider (`.group`, `.group__title`); use a filled surface (`.panel`) only for a real card, with no border. The live scoreboard is the one featured card, with the rivalry edge.
+- **One primary action per page**: Match centre: Play or Resume; Play: the current moment's action, or Play a friendly duel when there is none; Home: the two large choices.
+- **Signature details kept**: split-flap flip on revealed numbers (`SplitFlap`), floodlight glow pulse on a six, chalk crease lines on the background, tape-stripe accents (in the accent colour, sparingly).
+
+### Pages and navigation (`src/layout/`, `src/components/pages/`)
+
+- **Routes** (kept in the URL hash by `usePage`: `#/match`, `#/play`, `#/calls`, `#/room`, so back works and `/room/CODE` links are untouched): Home (the landing screen, chosen in `App.jsx`), **Match centre** (scoreboard on narrow and mid screens, replay controls, ball strip, the current moment), **Play** (Play the over with Challenge, Friendly duel), **Calls** (points breakdown, active and past calls), **Room** (chat, leaderboard, members; in solo, create or join a room).
+- **Navigation**: `AppShell` shows a bottom tab bar under 768 px and a left rail from 768 px. Items: Home (when there is somewhere to go back to), Match, Play, Calls, Room. A dot on Match shows when a call is open; Room shows the unread chat count. Duels, results and setup stay full screens outside the shell.
+- **Overlays**: call sheets, the death-over sheet, DRS, verdicts, challenge sheets, the coach mark and settings are rendered outside the shell, so they sit over any page.
+- **Layout**: under 768 one column. 768 to 1199: rail, page, and a collapsible side panel with a compact leaderboard and the room chat (collapsed by default under 1000 px). 1200 and up (to 1440): rail and three columns: left (live scoreboard, phase label, toss line, Star Picks strip, match timeline of wickets and sixes), centre (the page), right (compact leaderboard and room chat). `useBreakpoint` gives `narrow`, `mid` or `wide`; components render the layout that applies, so nothing is duplicated.
+- **Demo Tour bar**: a slim sticky bar with stage chips, a "Simulated reviews" switch (with an info icon), icon buttons with tooltips (start or skip tour, restart, exit demo) and a collapsible Timeline drawer with the scrubber and markers. Coach marks are at most 2 lines.
+- **Home**: a hero with the rivalry gradient, the one-line pitch and the two teams, then two large choices (Live Match, Demo Tour) side by side from 768 px.
+
+### Copy
+
+- Every explanation is one sentence or at most 2 or 3 short bullet points (`.bullets`); detail goes behind an info icon (`InfoTip`: opens on hover, focus or tap, Escape closes). Labels are in sentence case and plain words. Feature names keep their names (Toss Call, Next Over Call).
 
 ### Avoid
 
 - Generic dashboard styling (KPI cards in grids, soft drop shadows everywhere), purple gradients, glassmorphism and blur.
-- Emoji anywhere in the UI.
-- Team logos and real player photos. Real player and team names are fine when they come from the match data (Match Room, contest duels); never invent them.
+- Emoji anywhere in the UI, except the six chat reactions.
+- Team logos and real player photos. Real player and team names are fine when they come from the match data; never invent them.
 
 ### Accessibility and layout
 
-- Mobile first. Design at 360px wide, then enhance.
-- Minimum tap target 48 x 48px (`--tap-min`).
-- Visible focus states on every interactive element (`:focus-visible` ring in ball colour).
+- Mobile first. Design at 375 px wide, then enhance at 768, 1280 and 1440.
+- Minimum tap target 48 x 48 px (`--tap-min`); small icons get a 48 px hit area.
+- Visible focus states on every interactive element (`:focus-visible` ring, cream).
 - Respect `prefers-reduced-motion`: no flips, pulses or slides; values change instantly. Game timing (the countdown) still runs.
 - Announce reveals and results through an `aria-live` region.
+- WCAG AA contrast for text (tested, see Theme).

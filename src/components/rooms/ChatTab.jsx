@@ -27,7 +27,7 @@ function Message({ m, me }) {
 }
 
 /** Room chat: latest 100 messages, auto-scroll unless you scrolled up, a "new messages" pill. */
-export function ChatTab({ room, onRead }) {
+export function ChatTab({ room, onRead, embedded = false }) {
   const { messages, standings, me, send } = room;
   const listRef = useRef(null);
   const atBottom = useRef(true);
@@ -81,9 +81,10 @@ export function ChatTab({ room, onRead }) {
     if (r.ok) atBottom.current = true;
   }
 
+  const Root = embedded ? 'section' : 'main';
   return (
-    <main className="screen tabscreen chat">
-      <TopThree ranking={standings.ranking} me={me} />
+    <Root className={embedded ? 'chat chat--embedded' : 'screen tabscreen chat'} aria-label={embedded ? 'Room chat panel' : undefined}>
+      {!embedded && <TopThree ranking={standings.ranking} me={me} />}
       <div className="chat__wrap">
         <ol className="chat__list" ref={listRef} onScroll={onScroll} role="log" aria-label="Room chat">
           {messages.length === 0 && <li className="chat__empty">No messages yet. Say something, or send a reaction.</li>}
@@ -118,6 +119,6 @@ export function ChatTab({ room, onRead }) {
           <p className="composer__note" role="status">{note || `${MAX_LENGTH - text.length} left`}</p>
         )}
       </form>
-    </main>
+    </Root>
   );
 }

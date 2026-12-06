@@ -13,7 +13,7 @@ export function PointsSummary({ total, breakdown, open = false }) {
         </span>
       </summary>
       {earned.length === 0 ? (
-        <p className="game-area__empty">Points from Toss Call, Star Picks, Next Over Call, Milestone Call, Play the over and Challenge add up here. Points only.</p>
+        <p className="game-area__empty">Your points add up here.</p>
       ) : (
         <ul className="points-summary__list">
           {earned.map((r) => (

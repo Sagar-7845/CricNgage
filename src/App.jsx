@@ -9,9 +9,18 @@ import { loadRoomMemory, saveRoomMemory } from './rooms/preferences.js';
 import { createRoom, joinRoom } from './rooms/roomApi.js';
 import { useRoom } from './rooms/useRoom.js';
 import { useDemoRoom } from './demo/useDemoRoom.js';
+import { useRivalryTheme } from './theme/useRivalryTheme.js';
+import { loadTeam } from './match/preferences.js';
 import matchJson from './data/ipl-1529276.json';
 
 const TEAMS = matchJson.info.teams;
+
+/** The landing screen, themed from the two teams and the team you back (if you chose one before). */
+function HomeThemed({ onLive, onDemo }) {
+  const teams = matchJson.info.teams;
+  useRivalryTheme(teams, loadTeam(teams));
+  return <HomeScreen teams={teams} onLive={onLive} onDemo={onDemo} />;
+}
 
 /** The Demo Tour: a solo reviewer inside a simulated room with four bot fans, entirely local. */
 function DemoApp({ onExit, onRestart, onInvite }) {
@@ -47,7 +56,7 @@ function RoomApp({ code, identity, team, onLeave }) {
         </header>
         <section className="panel">
           <p>Check the code, or ask the host for a new link.</p>
-          <button type="button" className="btn btn--primary btn--wide" onClick={onLeave}>Back to the Match Room</button>
+          <button type="button" className="btn btn--primary btn--wide" onClick={onLeave}>Back to match</button>
         </section>
       </main>
     );
@@ -145,7 +154,7 @@ export default function App() {
   };
 
   if (flow.name === 'home') {
-    return <HomeScreen onLive={() => setFlow({ name: 'solo' })} onDemo={() => setFlow({ name: 'demo', run: 0 })} />;
+    return <HomeThemed onLive={() => setFlow({ name: 'solo' })} onDemo={() => setFlow({ name: 'demo', run: 0 })} />;
   }
   if (flow.name === 'demo') {
     return (

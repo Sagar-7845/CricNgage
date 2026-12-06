@@ -12,13 +12,12 @@ export function TeamPicker({ info, onPick }) {
     <main className="screen picker">
       <header className="picker__head">
         <span className="tape-bar" aria-hidden="true" />
-        <p className="start__kicker">Match Room</p>
+        <p className="start__kicker">Your side</p>
         <h1 className="picker__title" ref={headingRef} tabIndex={-1}>
           Who are you backing?
         </h1>
         <p className="rules__note">
-          Your team decides your role in &ldquo;Play the over&rdquo;: if they are bowling you bowl, if they are batting you bat.
-          We remember your choice.
+          Your team sets your accent colour and your role in Play the over.
         </p>
       </header>
 

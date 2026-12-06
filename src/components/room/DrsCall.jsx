@@ -57,7 +57,7 @@ export function DrsCallSheet({ drs, data, onChoose, onExpire }) {
               </button>
             ))}
           </div>
-          <p className="rules__note">Full points in the first 5 seconds, falling to half at the lock. Points only.</p>
+          <p className="rules__note">Full points for 5 seconds, then falling.</p>
         </div>
       )}
     </CallSheet>

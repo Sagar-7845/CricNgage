@@ -11,7 +11,7 @@ export function ReviewTakenButton({ fan }) {
         {waiting ? 'Waiting for one more member' : 'Review taken!'}
       </button>
       <p className="rules__note">
-        {waiting ? `Tapped for ${fan.label}. It opens for the room when a second member taps within 10 seconds.` : `Did a team just ask for a review on ${fan.label}? It opens for the room when 2 members tap within 10 seconds.`}
+        {waiting ? `Tapped for ${fan.label}. One more tap opens it.` : `Opens when 2 members tap within 10 seconds.`}
       </p>
     </div>
   );

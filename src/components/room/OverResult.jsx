@@ -124,7 +124,7 @@ export function OverResult({ duelMatch, moment, role, events, feed, status, chal
 
       <div className="result__actions">
         <button type="button" className="btn btn--primary btn--wide" onClick={onAgain}>Play the over again</button>
-        <button type="button" className="btn btn--ghost btn--wide" onClick={onBack}>Back to Match Room</button>
+        <button type="button" className="btn btn--ghost btn--wide" onClick={onBack}>Back to match</button>
       </div>
     </main>
   );

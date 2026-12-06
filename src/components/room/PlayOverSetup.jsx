@@ -4,6 +4,7 @@ import { shortName } from '../../match/cricsheet.js';
 import { realOver, roleFor } from '../../match/over.js';
 import { teamSlug } from '../../match/preferences.js';
 import { contestTitle } from './moments.js';
+import { InfoTip } from '../InfoTip.jsx';
 import { Stepper } from './Stepper.jsx';
 
 /** The claim in words. The opener is "you"; the claim is always about the batter's runs in the over. */
@@ -163,14 +164,12 @@ export function PlayOverSetup({ moment, team, events, hist, onStart, onBack, roo
           <strong>{youName}</strong>.
         </p>
         <p className="rules__note">
-          One innings of {balls} ball{balls === 1 ? '' : 's'}: what is left of the real over. No swap and no chase; the AI plays{' '}
-          {role === 'bowler' ? batter : bowler}.{' '}
-          {role === 'bowler'
-            ? `You win by taking a wicket or conceding fewer runs than ${batter} scores off ${bowler} in the real over.`
-            : `You win by scoring more than ${batter} does in the real over, without getting out.`}
+          {balls} ball{balls === 1 ? '' : 's'} against the AI.{' '}
+          {role === 'bowler' ? 'Take a wicket or concede fewer runs than the real over.' : 'Score more than the real over, without getting out.'}
+          <InfoTip text={`One innings of what is left of the real over. No swap, no chase. ${role === 'bowler' ? `You win by taking a wicket or conceding fewer runs than ${batter} scores off ${bowler} in the real over.` : `You win by scoring more than ${batter} does in the real over, without getting out.`}`} />
         </p>
         <p className="rules__note">
-          {overDone ? 'The real over has already been bowled, so the verdict comes straight away.' : 'The real over is still being bowled. If you finish first, the verdict waits for it.'}
+          {overDone ? 'Real over done: verdict straight away.' : 'Real over still on: the verdict waits for it.'}
         </p>
       </section>
 
@@ -193,7 +192,8 @@ export function PlayOverSetup({ moment, team, events, hist, onStart, onBack, roo
         <section className="panel" aria-labelledby="offer-h">
           <h2 id="offer-h" className="panel__title">Challenge your opponent</h2>
           <p className="rules__note">
-            Make a claim before the first ball: {role === 'batter' ? `claim ${batter} will score at least N runs this over` : `say ${batter} will score fewer than N runs this over`}. Your opponent accepts or counters once. If the claim holds, you win points; the rarer the claim, the more points.
+            Make a claim before the first ball.
+            <InfoTip text={`${role === 'batter' ? `Claim ${batter} will score at least N runs this over` : `Say ${batter} will score fewer than N runs this over`}. Your opponent accepts or counters once. If the claim holds you win points: the rarer the claim, the more points.`} />
           </p>
           <fieldset className="opponent">
             <legend>Opponent</legend>
@@ -258,7 +258,7 @@ export function PlayOverSetup({ moment, team, events, hist, onStart, onBack, roo
           {ch?.stage === 'accepted' ? 'Play the over for the claim' : 'Just play the over'}
         </button>
         <button type="button" className="btn btn--ghost btn--wide" onClick={onBack}>
-          Back to Match Room
+          Back to match
         </button>
       </section>
     </main>

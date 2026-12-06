@@ -109,7 +109,7 @@ describe('Demo room bots', () => {
 describe('tour', () => {
   it('has a room step that opens the chat tab', () => {
     const room = TOUR.find((t) => t.id === 'room');
-    expect(room.tab).toBe('chat');
+    expect(room.tab).toBe('room');
     expect(STAGES.some((s) => s.id === 'review')).toBe(true);
     expect(STAGES.some((s) => s.id === 'death')).toBe(true);
   });

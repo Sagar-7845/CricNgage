@@ -31,7 +31,7 @@ export function StartScreen({ onStart, model, onOpenSettings, onBack }) {
           <div className="topbar__actions">
             {onBack && (
               <button type="button" className="btn btn--ghost btn--s" onClick={onBack}>
-                Match Room
+                Match
               </button>
             )}
             <button type="button" className="btn btn--ghost btn--s" aria-haspopup="dialog" onClick={onOpenSettings}>
@@ -53,8 +53,7 @@ export function StartScreen({ onStart, model, onOpenSettings, onBack }) {
           <li>Then you swap, and the second batter chases the target.</li>
         </ol>
         <p className="rules__note">
-          The AI watches every number you pick and tries to read your next one.
-          {seen > 0 && ` It has already studied ${seen} of your picks on this device.`}
+          The AI learns your picks.{seen > 0 && ` It has studied ${seen} so far.`}
         </p>
       </section>
 

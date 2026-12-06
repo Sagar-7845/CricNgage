@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { InfoTip } from '../InfoTip.jsx';
 import { shortName } from '../../match/cricsheet.js';
 import { chooseStar, prematchLeft } from '../../match/prematch.js';
 import { teamCode, teamSlug } from '../../match/preferences.js';
@@ -9,8 +10,8 @@ function TossCall({ info, tossData, toss, locked, onChange }) {
   const pick = (part, value) => onChange({ ...toss, [part]: toss[part] === value ? null : value });
   return (
     <section className="panel" aria-labelledby="toss-h">
-      <h2 id="toss-h" className="panel__title">Toss Call</h2>
-      <p className="rules__note">Call the toss before the first ball. Each right call earns 10 divided by its chance, in points.</p>
+      <h2 id="toss-h" className="panel__title">Toss Call <InfoTip text="Call the toss before the first ball. A right call earns 10 divided by its chance, in points." /></h2>
+      <p className="rules__note">Rarer calls pay more.</p>
       <fieldset className="call-row" disabled={locked}>
         <legend>Who wins the toss</legend>
         <div className="call-row__options">
@@ -60,10 +61,11 @@ function PlayerSelect({ id, label, value, info, locked, onChange, taken }) {
 function StarPicksForm({ info, star, locked, onChange }) {
   return (
     <section className="panel" aria-labelledby="star-h">
-      <h2 id="star-h" className="panel__title">Star Picks</h2>
-      <p className="rules__note">
-        Choose a captain and a vice-captain from both playing XIs. They score from the real match: 1 per run, bonus for fours, sixes, 30 and 50, 25 per wicket, 8 per catch, run-out or stumping. The captain earns {MULTIPLIER.captain}x, the vice-captain {MULTIPLIER.vice}x.
-      </p>
+      <h2 id="star-h" className="panel__title">Star Picks <InfoTip text={`They score from the real match: 1 per run, bonus for fours, sixes, 30 and 50, 25 per wicket, 8 per catch, run-out or stumping. The captain earns ${MULTIPLIER.captain}x, the vice-captain ${MULTIPLIER.vice}x.`} /></h2>
+      <ul className="bullets">
+        <li>Pick a captain ({MULTIPLIER.captain}x) and a vice-captain ({MULTIPLIER.vice}x)</li>
+        <li>They score from the real match</li>
+      </ul>
       <PlayerSelect id="star-c" label={`Captain (${MULTIPLIER.captain}x)`} value={star.captain} taken={star.vice} info={info} locked={locked} onChange={(n) => onChange(chooseStar(star, 'captain', n))} />
       <PlayerSelect id="star-v" label={`Vice-captain (${MULTIPLIER.vice}x)`} value={star.vice} taken={star.captain} info={info} locked={locked} onChange={(n) => onChange(chooseStar(star, 'vice', n))} />
     </section>
@@ -98,7 +100,7 @@ export function PreMatch({ info, tossData, toss, star, onToss, onStar, room = nu
       <header className="prematch__head">
         <span className="tape-bar" aria-hidden="true" />
         <h2 className="prematch__title">Pre-match</h2>
-        <p className="rules__note">Your calls lock when the match starts. Points only.</p>
+        <p className="rules__note">Calls lock when the match starts.</p>
       </header>
       <TossCall info={info} tossData={tossData} toss={toss} locked={false} onChange={onToss} />
       <StarPicksForm info={info} star={star} locked={false} onChange={onStar} />

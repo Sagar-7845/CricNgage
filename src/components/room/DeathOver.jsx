@@ -18,7 +18,7 @@ export function DeathOverSheet({ calls, captain, probs, onChooseCall, onChooseBo
     <CallSheet
       window={open}
       title={open ? `Death over: over ${cw.over + 1}` : ''}
-      subtitle="Replay is at 1x. Captain's Call, then Next Over Call. Tap again to take a call back."
+      subtitle="Captain's Call, then Next Over Call."
       onExpire={onExpire}
       onClose={onLock}
       action={{ label: n > 0 ? `Lock my calls (${n})` : 'No calls this over', variant: n > 0 ? 'primary' : 'ghost', onClick: onLock }}
