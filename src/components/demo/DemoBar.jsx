@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import { IconExit, IconRestart, IconTimeline, IconTour } from '../icons.jsx';
 import { InfoTip } from '../InfoTip.jsx';
+import { Switch } from '../ui/Switch.jsx';
+import { Tip } from '../ui/Tip.jsx';
 
 /**
  * The Demo Tour controls, a slim sticky bar: stage chips, a switch for simulated reviews, icon
@@ -40,15 +42,12 @@ export function DemoBar({ stages, current, onStage, markers, total, position, on
         </nav>
         <div className="demobar__tools">
           <span className="switch-wrap">
-            <button type="button" role="switch" aria-checked={simulated} className="switch" onClick={onSimulated}>
-              <span className="switch__track" aria-hidden="true"><span className="switch__thumb" /></span>
-              <span className="switch__label">Simulated reviews</span>
-            </button>
+            <Switch id="sim-reviews" checked={simulated} onCheckedChange={onSimulated} label="Simulated reviews" />
             <InfoTip text="This match has no DRS reviews, so 4 simulated ones are added. They never change the real ball-by-ball log." label="About simulated reviews" />
           </span>
-          <button type="button" className="icon-btn" data-tip={tourLabel} aria-label={tourLabel} aria-pressed={tourOn} onClick={onTour}><IconTour /></button>
-          <button type="button" className="icon-btn" data-tip="Restart" aria-label="Restart" onClick={onRestart}><IconRestart /></button>
-          <button type="button" className="icon-btn" data-tip="Exit demo" aria-label="Exit demo" onClick={onExit}><IconExit /></button>
+          <Tip content={tourLabel}><button type="button" className="icon-btn" aria-label={tourLabel} aria-pressed={tourOn} onClick={onTour}><IconTour /></button></Tip>
+          <Tip content="Restart"><button type="button" className="icon-btn" aria-label="Restart" onClick={onRestart}><IconRestart /></button></Tip>
+          <Tip content="Exit demo"><button type="button" className="icon-btn" aria-label="Exit demo" onClick={onExit}><IconExit /></button></Tip>
           <button type="button" className="demobar__timeline-btn" aria-expanded={drawer} aria-controls={drawerId} onClick={() => setDrawer((d) => !d)}>
             <IconTimeline size={20} />
             <span className="demobar__timeline-label">Timeline</span>

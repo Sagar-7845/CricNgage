@@ -1,4 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
+import { motion } from 'framer-motion';
+import { useFx } from '../../fx/fx.js';
+
+const Celebration = lazy(() => import('../celebrate/Celebration.jsx').then((m) => ({ default: m.Celebration })));
 
 export const VERDICT_MS = 4000;
 
@@ -12,7 +16,8 @@ export const VERDICT_MS = 4000;
  *           result: replaces Won or Lost (for example Beat); detail: extra lines under the label; notes: lines under the total
  *           crowd: { right, total } shows how many others got that call right (rooms)
  */
-export function CallVerdict({ verdict, onDismiss, autoDismissMs = VERDICT_MS }) {
+export function CallVerdict({ verdict, onDismiss, autoDismissMs = VERDICT_MS, team }) {
+  const { motionOff } = useFx();
   const dismiss = useRef(onDismiss);
   dismiss.current = onDismiss;
   const id = verdict?.id;
@@ -42,8 +47,18 @@ export function CallVerdict({ verdict, onDismiss, autoDismissMs = VERDICT_MS }) 
       role="status"
       aria-live="polite"
     >
-      {verdict.anyWon && <span className="verdict-flash" aria-hidden="true" />}
-      <button type="button" className={`verdict verdict--${tone}`} onClick={onDismiss} aria-label={`${verdict.title}. Tap to dismiss.`}>
+      <Suspense fallback={null}>
+        <Celebration key={verdict.id} kind={verdict.anyWon ? 'win' : 'loss'} points={verdict.total} team={team} seed={verdict.id} />
+      </Suspense>
+      <motion.button
+        type="button"
+        className={`verdict verdict--${tone}`}
+        onClick={onDismiss}
+        aria-label={`${verdict.title}. Tap to dismiss.`}
+        initial={motionOff ? false : { opacity: 0, y: 24, scale: 0.96 }}
+        animate={motionOff ? { opacity: 1 } : verdict.anyWon ? { opacity: 1, y: 0, scale: 1 } : { opacity: 1, y: 0, scale: 1, x: [0, -7, 7, -4, 4, 0] }}
+        transition={{ duration: verdict.anyWon ? 0.3 : 0.45, ease: 'easeOut' }}
+      >
         <span className="verdict__title">{verdict.title}</span>
         {verdict.subtitle && <span className="verdict__sub">{verdict.subtitle}</span>}
         <ul className="verdict__rows">
@@ -69,7 +84,7 @@ export function CallVerdict({ verdict, onDismiss, autoDismissMs = VERDICT_MS }) 
         {verdict.notes?.map((n) => (
           <span key={n} className="verdict__note">{n}</span>
         ))}
-      </button>
+      </motion.button>
     </div>
   );
 }

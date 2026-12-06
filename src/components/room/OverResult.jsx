@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { shortName } from '../../match/cricsheet.js';
 import { overInnings, realOver, settleOver } from '../../match/over.js';
 import { OverStrip } from '../OverStrip.jsx';
+import { Burst } from '../celebrate/Burst.jsx';
 import { claimText } from './PlayOverSetup.jsx';
 import { ReplayControls, Ticker } from './ReplayParts.jsx';
 
@@ -53,6 +54,15 @@ export function OverResult({ duelMatch, moment, role, events, feed, status, chal
 
   return (
     <main className="screen result">
+      {(tone === 'win' || tone === 'loss') && (
+        <Burst
+          key={`${tone}-${title}`}
+          kind={tone}
+          points={tone === 'win' ? (claimResult ? claimResult.points : 10) : 0}
+          team={role === 'bowler' ? moment.bowlingTeam : moment.battingTeam}
+          seed={title}
+        />
+      )}
       <header className={`result__head result__head--${tone}`}>
         <span className={`tape-bar${tone === 'loss' ? ' tape-bar--leather' : ''}`} aria-hidden="true" />
         <h1 className="result__title" ref={headingRef} tabIndex={-1} aria-live="polite">{title}</h1>

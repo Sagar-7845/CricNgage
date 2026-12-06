@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import * as Tabs from '@radix-ui/react-tabs';
 import { ChatTab } from '../rooms/ChatTab.jsx';
 import { LeaderboardTab } from '../rooms/LeaderboardTab.jsx';
 
@@ -13,7 +13,6 @@ const VIEWS = [
  * screens), this page keeps the full leaderboard and the members.
  */
 export function RoomPage({ room, members, onRead, matchOver, chatInPanel, solo }) {
-  const [view, setView] = useState('chat');
   if (!room) return <div className="page page--room">{solo}</div>;
   if (chatInPanel) {
     return (
@@ -24,19 +23,15 @@ export function RoomPage({ room, members, onRead, matchOver, chatInPanel, solo }
     );
   }
   return (
-    <div className="page page--room">
-      <div className="segmented" role="tablist" aria-label="Room sections">
+    <Tabs.Root className="page page--room" defaultValue="chat">
+      <Tabs.List className="segmented" aria-label="Room sections">
         {VIEWS.map((v) => (
-          <button key={v.id} type="button" role="tab" id={`room-tab-${v.id}`} aria-selected={view === v.id} aria-controls={`room-view-${v.id}`} className="segmented__btn" onClick={() => setView(v.id)}>
-            {v.label}
-          </button>
+          <Tabs.Trigger key={v.id} value={v.id} className="segmented__btn">{v.label}</Tabs.Trigger>
         ))}
-      </div>
-      <div role="tabpanel" id={`room-view-${view}`} aria-labelledby={`room-tab-${view}`}>
-        {view === 'chat' && <ChatTab room={room} onRead={onRead} embedded />}
-        {view === 'board' && <LeaderboardTab standings={room.standings} me={room.me} matchOver={matchOver} embedded />}
-        {view === 'members' && members}
-      </div>
-    </div>
+      </Tabs.List>
+      <Tabs.Content value="chat"><ChatTab room={room} onRead={onRead} embedded /></Tabs.Content>
+      <Tabs.Content value="board"><LeaderboardTab standings={room.standings} me={room.me} matchOver={matchOver} embedded /></Tabs.Content>
+      <Tabs.Content value="members">{members}</Tabs.Content>
+    </Tabs.Root>
   );
 }

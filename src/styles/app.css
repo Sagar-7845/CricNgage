@@ -1001,30 +1001,60 @@ button {
     var(--tape-stripe);
 }
 
-/* ---------- Sheet (native dialog) ---------- */
+/* ---------- Sheet (Radix dialog: bottom sheet on phones, centred on desktop) ---------- */
 
-.sheet {
-  width: min(100% - var(--space-4), var(--content-max));
-  max-height: calc(100dvh - var(--space-6));
-  margin: auto auto 0;
+.rsheet__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--c-scrim);
+}
+
+.rsheet {
+  position: fixed;
+  z-index: 51;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 0;
+  width: min(100%, var(--content-max));
+  max-height: calc(100dvh - var(--space-5));
   padding: 0;
-  border: 1px solid var(--c-line);
+  background: var(--c-surface);
+  border: 1px solid var(--c-card-edge);
   border-bottom: none;
   border-radius: var(--radius-m) var(--radius-m) 0 0;
-  background: var(--c-surface);
   color: var(--c-cream);
   overflow: auto;
+  outline: none;
+  touch-action: pan-y;
 }
 
-.sheet::before {
+.rsheet::before {
   content: '';
   display: block;
-  height: 6px;
-  background: var(--tape-stripe);
+  height: 4px;
+  background: var(--rivalry-gradient);
 }
 
-.sheet::backdrop {
-  background: var(--c-scrim);
+.rsheet__grip {
+  display: block;
+  width: 48px;
+  height: 20px;
+  margin: var(--space-2) auto 0;
+  cursor: grab;
+  touch-action: none;
+  background: linear-gradient(var(--c-line), var(--c-line)) center / 40px 4px no-repeat;
+}
+
+@media (min-width: 768px) {
+  .rsheet {
+    top: 50%;
+    bottom: auto;
+    translate: -50% -50%;
+    width: min(560px, calc(100% - var(--space-6)));
+    border-bottom: 1px solid var(--c-card-edge);
+    border-radius: var(--radius-m);
+  }
 }
 
 .sheet__body {
@@ -1051,13 +1081,6 @@ button {
   line-height: 1;
 }
 
-@media (min-width: 600px) {
-  .sheet {
-    margin: auto;
-    border-bottom: 1px solid var(--c-line);
-    border-radius: var(--radius-m);
-  }
-}
 
 /* ---------- AI brain ---------- */
 

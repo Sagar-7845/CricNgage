@@ -4,6 +4,7 @@ A companion web app for friends watching a live cricket match together. It is bu
 
 ## Status
 
+- **Phase 6b (done): cinematic matchday redesign (Floodlit Rivalry v2).** A stadium backdrop (towers switch on at the start, six and wicket effects, review dims it), a drone-shot intro, a broadcast scoreboard with a pinned score bug, player and fan avatars, win and loss celebrations, a leaderboard with a tug-of-war bar and rank arrows, Radix sheets and tooltips, framer-motion page transitions, optional crowd sound and a Reduce effects switch. No game logic, scoring or data changed. See "Floodlit Rivalry v2".
 - **Phase 6a (done): Floodlit Rivalry theme, pages, responsive layout.** The UI is themed by the two teams (and your team as the accent), split into Match centre, Play, Calls and Room pages with a bottom tab bar or a left rail, a three-column layout from 1200 px, a slim demo bar with a Timeline drawer, a landing screen and shorter copy. No game logic, scoring or data changed. See "Design system: Floodlit Rivalry".
 - **Phase 5c (done): context-aware odds, death-over sheet, demo room.** Next Over Call odds depend on the phase, wickets fallen and innings; the death overs have their own four run bands; bowling-side fans get Captain's Call and Next Over Call together in one "Death over" sheet; the Demo Tour now runs inside a simulated room with four bot fans. See "Phase 5c".
 - **Phase 5b (done): DRS Call, Captain's Call, real-time locking.** Reviews pause the replay and open a 20-second DRS Call with a heartbeat, a third-umpire reveal and time-decayed points; the Demo Tour adds 4 simulated reviews from a separate overlay. Fans of the bowling side get Captain's Call in overs 16 to 20, judged by a model trained on past IPL matches. In rooms the review lock is enforced by the database rules. See "Phase 5b" and "Going live".
@@ -70,7 +71,9 @@ src/
     useRoom.js             React hook for one room: subscriptions, host hand-over, chat, awards
     syncReplay.js          shared replay clock: position from { position, speed, playing, at }
     members.js scores.js chat.js roomChallenge.js code.js identity.js preferences.js   pure, tested
+  fx/                      effects store (reduce, sound) and Web Audio sounds
   theme/                   rivalry.js (theme from the teams), useRivalryTheme.js, theme.test.js (WCAG AA)
+  components/stadium|avatars|celebrate|intro|ui   backdrop, avatars, celebrations, intro, Radix wrappers (6b)
   layout/                  AppShell.jsx, useBreakpoint.js, usePage.js (hash routes)
   hooks/useMatchFeed.js    subscribe React to a MatchFeed
   hooks/useReviews.js      DRS Call glue: pause, held-back ball, room locking, hidden calls, "Review taken!"
@@ -222,7 +225,21 @@ The replay is a stand-in for a live match. This is how live would work; only the
 
 ---
 
-## Design system: Floodlit Rivalry
+## Design system: Floodlit Rivalry v2
+
+v2 builds on the system below (still true unless this block says otherwise).
+
+- **Tokens**: `--c-accent` is now the action red (`--c-action`, white ink, `--c-action-text` on dark); the team you back is `--c-me` and `--c-me-text`, used for identity edges, avatars and the score bug. Reds: `--c-leather` is the wicket. Scene tokens: `--c-ground*`, `--c-sky-*`, `--c-stand*`, `--c-floodlight-core`, `--c-strip`, `--c-tennis`. Card tokens `--c-card*`. Motion tokens `--dur-*`, `--ease-spring`. Never hard-code colours.
+- **Stadium backdrop** (`components/stadium/`, `styles/stadium.css`): four SVG layers (sky, ground and pitch, stands with a flickering crowd, floodlight towers) behind every page, in a 'wide' or 'tall' geometry by window shape. `useMatchEffects` lights the towers one by one when the match starts and returns a six or wicket effect only when exactly one new ball arrived (jumps trigger nothing). A DRS review dims it.
+- **Intro** (`components/intro/`, lazy): a short drone shot before Home, once per session (`cricngage.intro-seen`), skippable; static and auto-continuing when effects are off.
+- **Avatars** (`components/avatars/`): `PlayerAvatar` (jersey in team colours, initials, role badge from the log) and `FanAvatar` (head, shoulders, cap; moods). No logos or photos. A player's role is unknown until they appear in the log.
+- **Celebrations** (`components/celebrate/`): wins get a flash, confetti, a counting points value and a cheering fan; wins above 50 points are big; losses dim, shake the card and scatter stumps with a kind line. Used by `CallVerdict`, `OverResult` and `ResultScreen`.
+- **Matchday UI**: pinned score bug under 1200 px (`pages/ScoreBug.jsx`), broadcast scoreboard with batter, non-striker and bowler avatars, leaderboard with `TugOfWar` and rank arrows (`rooms/rankChange.js`), chat bubbles with avatars.
+- **Libraries**: Radix (Dialog as `ui/ResponsiveSheet`, Tabs, Tooltip, Switch), framer-motion, lucide-react (re-exported from `components/icons.jsx`). Sheets are bottom sheets on phones and centred from 768 px; a non-dismissible call sheet blocks Escape, outside tap and swipe.
+- **Effects** (`fx/`): `cricngage.fx` holds `{ reduce, sound }`. Reduce effects and `prefers-reduced-motion` stop the backdrop animation, confetti, flips and sound. Crowd sound (Web Audio) is off by default.
+- **Limit**: Radix modal sheets make the page behind inert, so a verdict or coach mark over an open sheet is read-only.
+
+### Floodlit Rivalry (v1, still the base)
 
 Formerly "Floodlit Gully". Indian street cricket under stadium floodlights, now themed by the rivalry on the pitch: a night-sky base, the two teams' colours, and the team you back as your own accent. All UI work follows this system.
 

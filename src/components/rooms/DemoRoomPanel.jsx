@@ -1,5 +1,5 @@
+import { FanAvatar } from '../avatars/FanAvatar.jsx';
 import { useEffect, useState } from 'react';
-import QRCode from 'qrcode';
 import { shareLink } from '../../rooms/code.js';
 import { teamCode, teamSlug } from '../../match/preferences.js';
 
@@ -12,7 +12,8 @@ function Qr({ link }) {
   const [src, setSrc] = useState('');
   useEffect(() => {
     let live = true;
-    QRCode.toDataURL(link, { margin: 2, width: 220, color: { dark: cssVar('--c-pitch'), light: cssVar('--c-cream') } }).then((u) => live && setSrc(u));
+    // the QR library is only downloaded when someone invites a friend
+    import('qrcode').then(({ default: QRCode }) => QRCode.toDataURL(link, { margin: 2, width: 220, color: { dark: cssVar('--c-pitch'), light: cssVar('--c-cream') } })).then((u) => live && setSrc(u));
     return () => {
       live = false;
     };
@@ -93,6 +94,7 @@ export function DemoRoomPanel({ room, invite }) {
           <ul>
             {g.members.map((m) => (
               <li key={m.id} className="is-online">
+                <FanAvatar team={m.team ?? g.team} name={m.nickname} size={28} />
                 <span className="presence" aria-hidden="true" />
                 <span className="members__name">{m.nickname}{m.id === room.me ? ' (you)' : ''}</span>
                 {m.bot && <span className="members__host">Bot</span>}

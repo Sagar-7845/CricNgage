@@ -1,3 +1,4 @@
+import { FanAvatar } from '../avatars/FanAvatar.jsx';
 import { useState } from 'react';
 import { shareLink, whatsappLink } from '../../rooms/code.js';
 import { teamCode, teamSlug } from '../../match/preferences.js';
@@ -44,7 +45,8 @@ export function RoomPanel({ room, onLeave }) {
             <ul>
               {g.members.map((m) => (
                 <li key={m.id} className={m.online ? 'is-online' : 'is-offline'}>
-                  <span className="presence" aria-hidden="true" />
+                  <FanAvatar team={m.team ?? g.team} name={m.nickname} size={28} />
+                <span className="presence" aria-hidden="true" />
                   <span className="members__name">{m.nickname}{m.id === room.me ? ' (you)' : ''}</span>
                   {m.id === room.hostId && <span className="members__host">Host</span>}
                   <span className="sr-only">{m.online ? 'online' : 'away'}</span>

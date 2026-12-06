@@ -1,8 +1,40 @@
+import { useEffect, useRef, useState } from 'react';
 import { FEATURES } from '../../points/ledger.js';
+import { rankDeltas, ranksOf } from '../../rooms/rankChange.js';
+import { FanAvatar } from '../avatars/FanAvatar.jsx';
+import { TugOfWar } from './Tug.jsx';
+import { IconArrowDown, IconArrowUp } from '../icons.jsx';
 import { teamCode, teamSlug } from '../../match/preferences.js';
 import { Sheet } from '../Sheet.jsx';
 
 const SOURCE_LABEL = Object.fromEntries(FEATURES.map((f) => [f.id, f.label]));
+
+/** Rank changes: how far each player moved the last time the order changed. Stays until it changes again. */
+export function useRankChange(ranking) {
+  const last = useRef(null);
+  const [deltas, setDeltas] = useState({});
+  const sig = ranking.map((r) => `${r.id}:${r.rank}`).join('|');
+  useEffect(() => {
+    const now = ranksOf(ranking);
+    if (last.current && JSON.stringify(last.current) !== JSON.stringify(now)) {
+      const d = rankDeltas(last.current, ranking);
+      if (Object.values(d).some((v) => v !== 0)) setDeltas(d);
+    }
+    last.current = now;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig]);
+  return deltas;
+}
+
+export function RankArrow({ delta }) {
+  if (!delta) return <span className="rank-move" aria-hidden="true" />;
+  return (
+    <span className={`rank-move rank-move--${delta > 0 ? 'up' : 'down'}`} aria-label={`${delta > 0 ? 'up' : 'down'} ${Math.abs(delta)}`}>
+      {delta > 0 ? <IconArrowUp size={14} /> : <IconArrowDown size={14} />}
+      {Math.abs(delta)}
+    </span>
+  );
+}
 
 /** A compact top-3 strip, used above the chat. */
 export function TopThree({ ranking, me }) {
@@ -22,14 +54,16 @@ export function TopThree({ ranking, me }) {
 
 export function Standings({ standings, me, final }) {
   const { ranking, teams } = standings;
+  const deltas = useRankChange(ranking);
   return (
     <>
+      <TugOfWar teams={teams} />
       <ol className="board-list">
         {ranking.map((r) => (
           <li key={r.id} data-team={teamSlug(r.team ?? '')} className={r.id === me ? 'is-me' : ''}>
             <span className="board-list__rank">{r.rank}</span>
+            <FanAvatar team={r.team} name={r.nickname} size={36} />
             <span className="board-list__who">
-              <span className="team-dot" aria-hidden="true" />
               <span className="board-list__name">{r.nickname}{r.id === me ? ' (you)' : ''}</span>
               {!final && <span className={`presence ${r.online ? 'is-online' : ''}`} aria-label={r.online ? 'online' : 'away'} />}
               <span className="board-list__split">
@@ -37,20 +71,10 @@ export function Standings({ standings, me, final }) {
               </span>
             </span>
             <span className="board-list__pts">{r.total}</span>
+            <RankArrow delta={deltas[r.id]} />
           </li>
         ))}
       </ol>
-      <h3 className="brain__h">Teams</h3>
-      <ul className="team-totals">
-        {teams.map((t) => (
-          <li key={t.team} data-team={teamSlug(t.team)}>
-            <span className="team-dot" aria-hidden="true" />
-            <span>{teamCode(t.team)}</span>
-            <span className="team-totals__n">{t.players} player{t.players === 1 ? '' : 's'}</span>
-            <strong>{t.total}</strong>
-          </li>
-        ))}
-      </ul>
     </>
   );
 }
@@ -59,24 +83,22 @@ export function Standings({ standings, me, final }) {
 /** A compact leaderboard for the side panel: the top five and the team totals. */
 export function CompactBoard({ standings, me }) {
   const top = standings.ranking.slice(0, 5);
+  const deltas = useRankChange(standings.ranking);
   return (
     <section className="compact-board" aria-labelledby="cb-h">
       <h2 id="cb-h" className="group__title">Leaderboard</h2>
+      <TugOfWar teams={standings.teams} />
       <ol className="compact-board__list">
         {top.map((r) => (
           <li key={r.id} data-team={teamSlug(r.team ?? '')} className={r.id === me ? 'is-me' : ''}>
             <span className="compact-board__rank">{r.rank}</span>
-            <span className="team-dot" aria-hidden="true" />
+            <FanAvatar team={r.team} name={r.nickname} size={28} />
             <span className="compact-board__name">{r.nickname}</span>
             <span className="compact-board__pts">{r.total}</span>
+            <RankArrow delta={deltas[r.id]} />
           </li>
         ))}
       </ol>
-      <p className="compact-board__teams">
-        {standings.teams.map((t) => (
-          <span key={t.team} data-team={teamSlug(t.team)}><span className="team-dot" aria-hidden="true" /> {teamCode(t.team)} <strong>{t.total}</strong></span>
-        ))}
-      </p>
     </section>
   );
 }

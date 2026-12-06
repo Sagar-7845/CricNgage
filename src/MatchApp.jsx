@@ -33,6 +33,11 @@ import { SettingsSheet } from './components/SettingsSheet.jsx';
 import { StartScreen } from './components/StartScreen.jsx';
 import { LiveStrip } from './components/room/LiveStrip.jsx';
 import { AppShell } from './layout/AppShell.jsx';
+import { PlayerProvider } from './components/avatars/PlayerContext.jsx';
+import { StadiumBackdrop } from './components/stadium/StadiumBackdrop.jsx';
+import { useMatchEffects } from './components/stadium/useMatchEffects.js';
+import { ScoreBug } from './components/pages/ScoreBug.jsx';
+import { useFx } from './fx/fx.js';
 import { useBreakpoint } from './layout/useBreakpoint.js';
 import { usePage } from './layout/usePage.js';
 import { useRivalryTheme } from './theme/useRivalryTheme.js';
@@ -505,6 +510,8 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
   const bp = useBreakpoint();
   const [page, setPage] = usePage('match');
   useRivalryTheme(feed.info.teams, team);
+  const fx = useFx();
+  const stage = useMatchEffects(events, { started });
   const [readTs, setReadTs] = useState(() => (session ? session.feed.serverNow() : 0));
   const markRead = useCallback((ts) => setReadTs((r) => Math.max(r, ts)), []);
   // The chat marks messages read while it is on screen, so this is zero then.
@@ -523,8 +530,10 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
   const chatInPanel = bp !== 'narrow';
 
   return (
-    <div className="app">
-      {(screen.name !== 'room' || (inShell && page !== 'match' && bp !== 'wide')) && <LiveStrip sb={sb} status={status} />}
+    <PlayerProvider events={events} info={feed.info}>
+    <div className={`app${fx.effectsOff ? ' reduce-fx' : ''}`}>
+      <StadiumBackdrop effect={stage.effect} lit={stage.lit} dim={Boolean(drs.current)} still={fx.motionOff} />
+      {screen.name !== 'room' && <LiveStrip sb={sb} status={status} />}
       <CallPrompt calls={{ skipped: calls.skipped ?? milestones.skipped ?? captain.skipped ?? drs.skipped }} blocked={overDuelOn} />
 
       {needTeam && <TeamPicker info={feed.info} onPick={chooseTeam} />}
@@ -537,6 +546,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
           title={{ match: 'Match centre', play: 'Play', calls: 'Calls', room: session?.demo ? 'Demo room' : 'Room' }[page]}
           onSettings={openSettings}
           banner={demoBar}
+          bug={bp !== 'wide' ? <ScoreBug sb={sb} status={status} /> : null}
           nav={[
             ...(homeAction ? [{ id: 'home', label: 'Home', icon: <IconHome />, onClick: homeAction }] : []),
             { id: 'match', label: 'Match', icon: <IconMatch />, badge: openNow, badgeLabel: 'A call is open' },
@@ -711,7 +721,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
       <CaptainCallSheet captain={deathOpen ? { ...captain, window: null } : captain} onChoose={chooseCaptain} onLock={lockCaptain} onExpire={lockCaptain} />
       <DrsCallSheet drs={drs} data={reviewData} onChoose={reviews.choose} onExpire={reviews.expire} />
       <ThirdUmpire drs={drs} onReveal={reviews.reveal} onFinish={reviews.finish} />
-      <CallVerdict verdict={verdict} onDismiss={dismissVerdict} />
+      <CallVerdict verdict={verdict} onDismiss={dismissVerdict} team={team} />
 
       {demo && tourStep !== null && screen.name === 'room' && (
         <CoachMark
@@ -744,5 +754,6 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
         onResetMemory={() => setModel(clearModel())}
       />
     </div>
+    </PlayerProvider>
   );
 }

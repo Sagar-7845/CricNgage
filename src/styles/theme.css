@@ -1,19 +1,39 @@
 /*
- * Floodlit Rivalry: the CricNgage design tokens.
+ * Floodlit Rivalry v2: the CricNgage design tokens (a cinematic matchday).
  * This file is the single source of colours, fonts, sizes and motion. See CLAUDE.md.
  * The two teams playing set the theme (src/theme/rivalry.js writes data-team-a, data-team-b and
  * data-me on the root element); the team you back is your personal accent.
  */
 :root {
   /* Night sky base, tinted towards deep navy */
-  --c-pitch: #080E1F;          /* page background */
-  --c-surface: #0F1830;        /* panels */
-  --c-surface-raised: #17223F; /* buttons and tiles */
-  --c-line: #26345A;           /* dividers */
+  --c-pitch: #050A18;          /* page background: night sky, navy-black */
+  --c-surface: #0E1730;        /* panels */
+  --c-surface-raised: #17233F; /* buttons and tiles */
+  --c-line: #26355C;           /* dividers */
+  --c-card: rgba(14, 23, 48, 0.84);       /* layered cards over the stadium backdrop */
+  --c-card-raised: rgba(23, 35, 63, 0.9);
+  --c-card-edge: rgba(244, 239, 217, 0.12);
+
+  /* Ground: pitch green with mowing stripes (the stadium backdrop) */
+  --c-ground: #23783A;
+  --c-ground-stripe: #2E9048;
+  --c-ground-dark: #14502A;
+  --c-sky-top: #02050F;
+  --c-sky-bottom: #14306A;
+  --c-stand: #1A2A55;
+  --c-stand-light: #34498A;
+  --c-floodlight-core: #FFF6D6;
+  --c-strip: #B9A877;          /* the pitch strip */
+  --c-tennis: #C8F02E;         /* the taped tennis ball: confetti and the six arc */
   --c-cream: #F4EFD9;          /* primary text: floodlight cream */
   --c-chalk: #A3AECB;          /* secondary text */
-  --c-leather: #C2272D;        /* wickets and danger: fills */
-  --c-leather-text: #FF7B80;   /* wickets and danger: text on the night base */
+  --c-leather: #8E1A22;        /* wickets: a deeper leather red, distinct from the action red */
+  --c-leather-text: #FF9499;   /* wickets and danger: text on the night base */
+
+  /* Action: one vivid red for primary buttons, LIVE, the open-call badge and key moments. Sparingly. */
+  --c-action: #D60E2C;
+  --c-action-ink: #FFFFFF;
+  --c-action-text: #FF7083;    /* the action red as text or icon on the night base */
 
   /* Team tokens (a team without a block falls back to "default").
      fill: a button or bar; ink: text on a fill; text: readable on the night base. */
@@ -31,10 +51,13 @@
   /* Resolved by the theme: team A and team B (the rivalry), and the accent (the team you back) */
   --c-team-a-fill: var(--c-mi-fill);
   --c-team-b-fill: var(--c-csk-fill);
-  --c-accent: var(--c-csk-fill);
-  --c-accent-ink: var(--c-csk-ink);
-  --c-accent-text: var(--c-csk-text);
+  --c-accent: var(--c-action);
+  --c-accent-ink: var(--c-action-ink);
+  --c-accent-text: var(--c-action-text);
   --c-accent-2: var(--c-mi-gold);
+  /* The team you back: identity colour, used for your row, your chip and your fan avatar */
+  --c-me: var(--c-csk-fill);
+  --c-me-text: var(--c-csk-text);
 
   /* Ball-by-ball aliases kept for older rules */
   --c-ball: var(--c-accent);
@@ -49,12 +72,13 @@
   --c-chalk-line-strong: rgba(244, 239, 217, 0.16);
   --c-floodlight: rgba(244, 239, 217, 0.10);
   --c-floodlight-burst: rgba(244, 239, 217, 0.30);
-  --c-ball-glow: color-mix(in srgb, var(--c-accent) 30%, transparent);
-  --c-leather-glow: rgba(194, 39, 45, 0.30);
-  --c-leather-muted: rgba(194, 39, 45, 0.16);  /* a lost call: muted, not alarming */
-  --c-scrim-light: rgba(8, 14, 31, 0.6);       /* behind the call sheet: the scoreboard stays visible */
-  --c-flap-hinge: rgba(8, 14, 31, 0.85);
-  --c-scrim: rgba(8, 14, 31, 0.86);  /* behind sheets: solid dimming, never blur */
+  --c-ball-glow: color-mix(in srgb, var(--c-action) 40%, transparent);
+  --c-gold-glow: color-mix(in srgb, var(--c-mi-gold) 40%, transparent);
+  --c-leather-glow: rgba(142, 26, 34, 0.45);
+  --c-leather-muted: rgba(142, 26, 34, 0.22);  /* a lost call: muted, not alarming */
+  --c-scrim-light: rgba(5, 10, 24, 0.6);       /* behind the call sheet: the scoreboard stays visible */
+  --c-flap-hinge: rgba(5, 10, 24, 0.85);
+  --c-scrim: rgba(5, 10, 24, 0.86);  /* behind sheets: solid dimming, never blur */
 
 /* Type */
   --font-display: 'Big Shoulders Display', 'Arial Narrow', Impact, sans-serif;
@@ -89,6 +113,11 @@
 
   /* Motion */
   --dur-flip: 140ms;
+  --dur-fast: 150ms;
+  --dur-med: 280ms;
+  --dur-slow: 400ms;
+  /* a springy settle for button presses (linear() approximates a spring) */
+  --ease-spring: linear(0, 0.4 12%, 0.9 28%, 1.08 40%, 1.04 52%, 0.99 66%, 1);
   --dur-pulse: 1500ms;
   --ease-flip-in: cubic-bezier(0.55, 0, 1, 0.45);
   --ease-flip-out: cubic-bezier(0, 0.55, 0.45, 1);
@@ -102,9 +131,9 @@
 [data-team-b='mi'] { --c-team-b-fill: var(--c-mi-fill); }
 [data-team-b='csk'] { --c-team-b-fill: var(--c-csk-fill); }
 [data-team-b='default'] { --c-team-b-fill: var(--c-default-fill); }
-[data-me='mi'] { --c-accent: var(--c-mi-fill); --c-accent-ink: var(--c-mi-ink); --c-accent-text: var(--c-mi-text); --c-accent-2: var(--c-mi-gold); }
-[data-me='csk'] { --c-accent: var(--c-csk-fill); --c-accent-ink: var(--c-csk-ink); --c-accent-text: var(--c-csk-text); --c-accent-2: var(--c-mi-gold); }
-[data-me='default'] { --c-accent: var(--c-default-fill); --c-accent-ink: var(--c-default-ink); --c-accent-text: var(--c-default-text); --c-accent-2: var(--c-chalk); }
+[data-me='mi'] { --c-me: var(--c-mi-fill); --c-me-text: var(--c-mi-text); --c-accent-2: var(--c-mi-gold); }
+[data-me='csk'] { --c-me: var(--c-csk-fill); --c-me-text: var(--c-csk-text); --c-accent-2: var(--c-mi-gold); }
+[data-me='default'] { --c-me: var(--c-default-fill); --c-me-text: var(--c-default-text); --c-accent-2: var(--c-chalk); }
 
 /*
  * Supporters' team accents: small touches only (a dot or thin bar beside a team name).

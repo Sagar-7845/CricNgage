@@ -5,6 +5,7 @@ import { phaseNow } from '../../match/phases.js';
 import { overs } from '../../match/stats.js';
 import { LiveMilestonesChip } from './MilestoneCall.jsx';
 import { FlapBoard } from '../SplitFlap.jsx';
+import { Player } from '../avatars/PlayerContext.jsx';
 import { momentCopy } from './moments.js';
 import { LockedCallsChip } from './NextOverCall.jsx';
 
@@ -29,7 +30,7 @@ export function LiveBoard({ info, sb, calls, callProbs, milestones }) {
     <section className="live" aria-label="Live scoreboard">
       <div className="live__head">
         <span className="live__team" data-team={teamSlug(sb.battingTeam)}>
-          <span className="team-dot" aria-hidden="true" />
+          <span className="live__edge" aria-hidden="true" />
           {sb.battingTeam}
         </span>
         <span className="live__innings">
@@ -67,25 +68,31 @@ export function LiveBoard({ info, sb, calls, callProbs, milestones }) {
         </p>
       )}
       {b && (
-        <dl className="live__players">
-          <div>
-            <dt>Batter</dt>
-            <dd>
-              <strong>{shortName(b.name)}</strong> {b.runs} ({b.balls}){b.out ? ' out' : ''}
-              {nb && (
-                <span className="live__partner">
-                  {' '}· {shortName(nb.name)} {nb.runs} ({nb.balls})
-                </span>
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt>Bowler</dt>
-            <dd>
-              <strong>{shortName(bw.name)}</strong> {bw.wickets}/{bw.runs} ({overs(bw.legalBalls)})
-            </dd>
-          </div>
-        </dl>
+        <ul className="live__players" aria-label="At the crease">
+          <li>
+            <Player name={b.name} team={sb.battingTeam} />
+            <span className="live__who">
+              <strong>{shortName(b.name)}</strong>
+              <span>{b.runs} ({b.balls}){b.out ? ' out' : ''}</span>
+            </span>
+          </li>
+          {nb && (
+            <li className="live__partner">
+              <Player name={nb.name} team={sb.battingTeam} size={30} />
+              <span className="live__who">
+                <strong>{shortName(nb.name)}</strong>
+                <span>{nb.runs} ({nb.balls})</span>
+              </span>
+            </li>
+          )}
+          <li className="live__bowler">
+            <Player name={bw.name} team={sb.bowlingTeam ?? info.teams.find((t) => t !== sb.battingTeam)} />
+            <span className="live__who">
+              <strong>{shortName(bw.name)}</strong>
+              <span>{bw.wickets}/{bw.runs} ({overs(bw.legalBalls)})</span>
+            </span>
+          </li>
+        </ul>
       )}
       {sb.matchOver && <p className="live__result">{sb.result}</p>}
     </section>
@@ -97,6 +104,13 @@ export function MomentCard({ moment, primary, team, events, onAct, onDismiss }) 
   const overDone = moment.type === 'matchup' && realOver(events, moment).finished;
   return (
     <article className={`moment moment--${moment.type}${primary ? ' moment--primary' : ''}`}>
+      {moment.type === 'matchup' && (
+        <div className="moment__duel" aria-hidden="true">
+          <Player name={moment.bowler} team={moment.bowlingTeam} size={44} />
+          <span className="moment__vs">vs</span>
+          <Player name={moment.batter} team={moment.battingTeam} size={44} />
+        </div>
+      )}
       <p className="moment__kicker">{copy.kicker}</p>
       <h3 className="moment__title">{copy.title}</h3>
       {primary && copy.lines.map((l) => <p key={l} className="moment__line">{l}</p>)}

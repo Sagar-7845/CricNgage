@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { ResponsiveSheet } from '../ui/ResponsiveSheet.jsx';
 
 /** Whole seconds left until `openedAt + seconds`, ticking four times a second. Calls onExpire once at zero. */
 export function useCountdown(window, onExpire) {
@@ -45,7 +46,7 @@ export function CountdownRing({ left, total }) {
 }
 
 /**
- * A timed call as a bottom sheet (native <dialog>): a title, a countdown ring, content and one
+ * A timed call as a bottom sheet (a Radix dialog; a centred dialog on desktop): a title, a countdown ring, content and one
  * primary action. Built to be reused by any timed call feature (Next Over Call, DRS Call, Captain's Call).
  *
  *  window       { id, openedAt, seconds } while open, otherwise null
@@ -55,36 +56,19 @@ export function CountdownRing({ left, total }) {
  *  dismissible  false: Escape and a tap outside do nothing (DRS Call: the window ends at its lock, not before)
  */
 export function CallSheet({ window, title, subtitle, onExpire, onClose, action, dismissible = true, children }) {
-  const ref = useRef(null);
   const titleId = useId();
   const open = Boolean(window);
   const left = useCountdown(window, onExpire);
 
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
-
   return (
-    <dialog
-      ref={ref}
-      className="sheet sheet--call"
-      aria-labelledby={titleId}
-      onClose={dismissible ? onClose : undefined}
-      onCancel={dismissible ? undefined : (e) => e.preventDefault()}
-      onClick={(e) => {
-        if (dismissible && e.target === ref.current) onClose();
-      }}
-    >
+    <ResponsiveSheet open={open} onOpenChange={(o) => !o && onClose()} title={title} dismissible={dismissible} light className="sheet sheet--call">
       <div className="sheet__body call-sheet">
         {open && (
           <>
             <header className="call-sheet__head">
               <CountdownRing left={left} total={window.seconds} />
               <div>
-                <h2 id={titleId} className="call-sheet__title">{title}</h2>
+                <h2 id={titleId} className="call-sheet__title" aria-hidden="true">{title}</h2>
                 {subtitle && <p className="call-sheet__sub">{subtitle}</p>}
               </div>
             </header>
@@ -100,6 +84,6 @@ export function CallSheet({ window, title, subtitle, onExpire, onClose, action, 
           </>
         )}
       </div>
-    </dialog>
+    </ResponsiveSheet>
   );
 }

@@ -27,6 +27,14 @@ describe('Floodlit Rivalry contrast (WCAG AA)', () => {
       expect(ratio(token('--c-leather-text'), token(b))).toBeGreaterThanOrEqual(AA);
     }
   });
+  it('the action red: white on its fill, and as text on every base', () => {
+    expect(ratio(token('--c-action-ink'), token('--c-action'))).toBeGreaterThanOrEqual(AA);
+    for (const b of bases) expect(ratio(token('--c-action-text'), token(b))).toBeGreaterThanOrEqual(AA);
+  });
+  it('the wicket red is distinct from the action red', () => {
+    expect(token('--c-leather')).not.toBe(token('--c-action'));
+    expect(ratio(token('--c-leather'), token('--c-action'))).toBeGreaterThan(1.3);
+  });
   it('cream reads on the leather red fill', () => {
     expect(ratio(token('--c-cream'), token('--c-leather'))).toBeGreaterThanOrEqual(AA);
   });

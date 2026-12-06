@@ -1,4 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
+import { StadiumBackdrop } from './components/stadium/StadiumBackdrop.jsx';
+import { introSeen, markIntroSeen } from './components/intro/intro-state.js';
+import { useFx } from './fx/fx.js';
 import MatchApp from './MatchApp.jsx';
 import { HomeScreen } from './components/HomeScreen.jsx';
 import { ProfileScreen } from './components/rooms/RoomEntry.jsx';
@@ -15,11 +19,31 @@ import matchJson from './data/ipl-1529276.json';
 
 const TEAMS = matchJson.info.teams;
 
+const Intro = lazy(() => import('./components/intro/Intro.jsx')); // the opening shot loads only when it plays
+
 /** The landing screen, themed from the two teams and the team you back (if you chose one before). */
 function HomeThemed({ onLive, onDemo }) {
   const teams = matchJson.info.teams;
   useRivalryTheme(teams, loadTeam(teams));
-  return <HomeScreen teams={teams} onLive={onLive} onDemo={onDemo} />;
+  const fx = useFx();
+  const [intro, setIntro] = useState(() => !introSeen());
+  const finish = useCallback(() => {
+    markIntroSeen();
+    setIntro(false);
+  }, []);
+  return (
+    <>
+      <StadiumBackdrop lit={4} still={fx.motionOff} />
+      <div className="app"><HomeScreen teams={teams} onLive={onLive} onDemo={onDemo} /></div>
+      <AnimatePresence>
+        {intro && (
+          <Suspense fallback={null}>
+            <Intro key="intro" onDone={finish} />
+          </Suspense>
+        )}
+      </AnimatePresence>
+    </>
+  );
 }
 
 /** The Demo Tour: a solo reviewer inside a simulated room with four bot fans, entirely local. */

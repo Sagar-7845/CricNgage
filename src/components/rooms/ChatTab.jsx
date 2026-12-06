@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MAX_LENGTH, REACTIONS, REACTION_NAMES } from '../../rooms/chat.js';
 import { teamSlug } from '../../match/preferences.js';
 import { TopThree } from './LeaderboardTab.jsx';
+import { FanAvatar } from '../avatars/FanAvatar.jsx';
 
 const NEAR_BOTTOM_PX = 48;
 
@@ -16,12 +17,14 @@ function Message({ m, me }) {
   }
   return (
     <li className={`msg msg--${m.kind}${m.pid === me ? ' is-mine' : ''}`} data-team={teamSlug(m.team ?? '')}>
-      <span className="msg__head">
-        <span className="team-dot" aria-hidden="true" />
-        <span className="msg__name">{m.nickname}</span>
-        {m.label && <span className="msg__when" aria-label={`over ${m.label}`}>{m.label}</span>}
+      <FanAvatar team={m.team} name={m.nickname} size={32} />
+      <span className="msg__bubble">
+        <span className="msg__head">
+          <span className="msg__name">{m.nickname}</span>
+          {m.label && <span className="msg__when" aria-label={`over ${m.label}`}>{m.label}</span>}
+        </span>
+        <span className={m.kind === 'reaction' ? 'msg__reaction' : 'msg__text'}>{m.text}</span>
       </span>
-      <span className={m.kind === 'reaction' ? 'msg__reaction' : 'msg__text'}>{m.text}</span>
     </li>
   );
 }

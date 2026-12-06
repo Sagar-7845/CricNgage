@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { readAccuracy } from '../game/ai.js';
 import { OverStrip } from './OverStrip.jsx';
+import { Burst } from './celebrate/Burst.jsx';
 import { FlapBoard } from './SplitFlap.jsx';
 
 function headline(result) {
@@ -38,6 +39,7 @@ export function ResultScreen({ match, reads, onRematch, onOpenSettings, onBack }
 
   return (
     <main className="screen result">
+      {(h.tone === 'win' || h.tone === 'loss') && <Burst kind={h.tone} seed={h.title} />}
       <header className={`result__head result__head--${h.tone}`}>
         <span className={`tape-bar${h.tone === 'loss' ? ' tape-bar--leather' : ''}`} aria-hidden="true" />
         <h1 className="result__title" ref={headingRef} tabIndex={-1}>{h.title}</h1>

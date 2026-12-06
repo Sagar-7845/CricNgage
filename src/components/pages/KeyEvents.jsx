@@ -1,5 +1,6 @@
 import { shortName } from '../../match/cricsheet.js';
 import { isWicketKind } from '../../match/cricsheet.js';
+import { Player } from '../avatars/PlayerContext.jsx';
 
 const LIMIT = 8;
 
@@ -10,8 +11,8 @@ export function keyEvents(events, limit = LIMIT) {
     const e = events[i];
     if (e.type !== 'ball') continue;
     const wicket = e.wickets.find((w) => isWicketKind(w.kind));
-    if (wicket) out.push({ key: e.seq, tone: 'wicket', over: e.label, text: `${shortName(wicket.playerOut)} out, ${shortName(e.bowler)}` });
-    else if (e.runs.batter === 6) out.push({ key: e.seq, tone: 'six', over: e.label, text: `${shortName(e.batter)} hits a six` });
+    if (wicket) out.push({ key: e.seq, tone: 'wicket', who: wicket.playerOut, over: e.label, text: `${shortName(wicket.playerOut)} out, ${shortName(e.bowler)}` });
+    else if (e.runs.batter === 6) out.push({ key: e.seq, tone: 'six', who: e.batter, over: e.label, text: `${shortName(e.batter)} hits a six` });
   }
   return out;
 }
@@ -31,6 +32,7 @@ export function MatchTimeline({ events, status }) {
           {items.map((it) => (
             <li key={it.key} className={`timeline__item timeline__item--${it.tone}`}>
               <span className="timeline__over">{it.over}</span>
+              <Player name={it.who} size={28} />
               <span>{it.text}</span>
             </li>
           ))}

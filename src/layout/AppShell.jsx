@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useFx } from '../fx/fx.js';
 import { IconSettings } from '../components/icons.jsx';
 
 /**
@@ -11,8 +13,9 @@ import { IconSettings } from '../components/icons.jsx';
  *
  * nav: [{ id, label, icon, badge?, badgeLabel?, onClick? }]  (an item with onClick is an action, not a page)
  */
-export function AppShell({ bp, nav, page, onPage, title, banner = null, headerExtra = null, onSettings, left = null, right = null, aside = null, footer = null, children }) {
+export function AppShell({ bp, nav, page, onPage, title, banner = null, bug = null, headerExtra = null, onSettings, left = null, right = null, aside = null, footer = null, children }) {
   const headingRef = useRef(null);
+  const { motionOff } = useFx();
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
   }, [page]);
@@ -48,7 +51,12 @@ export function AppShell({ bp, nav, page, onPage, title, banner = null, headerEx
         </nav>
       )}
       <div className="shell__body">
-        {banner}
+        {(banner || bug) && (
+          <div className="shell__sticky">
+            {banner}
+            {bug}
+          </div>
+        )}
         <header className="shell__top">
           <h1 className="shell__title" ref={headingRef} tabIndex={-1}>{title}</h1>
           <span className="shell__actions">
@@ -62,7 +70,19 @@ export function AppShell({ bp, nav, page, onPage, title, banner = null, headerEx
         </header>
         <div className="shell__cols">
           {left && <aside className="shell__left" aria-label="Match overview">{left}</aside>}
-          <main className="shell__main">{children}</main>
+          <main className="shell__main">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={page}
+                initial={motionOff ? false : { opacity: 0, x: 18 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={motionOff ? undefined : { opacity: 0, x: -18 }}
+                transition={{ duration: motionOff ? 0 : 0.2, ease: 'easeOut' }}
+              >
+                {children}
+              </motion.div>
+            </AnimatePresence>
+          </main>
           {right && <aside className="shell__right" aria-label="Room">{right}</aside>}
           {aside}
         </div>
