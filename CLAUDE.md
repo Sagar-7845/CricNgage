@@ -4,6 +4,7 @@ A companion web app for friends watching a live cricket match together. It is bu
 
 ## Status
 
+- **Phase 5a.1 (done): points ledger, Live and Demo modes.** One points ledger (`points/ledger.js`) is the only source of truth for points: totals, the room leaderboard and the per-feature breakdown are all derived from it. The home screen offers **Live Match** (the existing experience, with rooms) and **Demo Tour** (solo, for reviewers, with a stage bar, a timeline scrubber and a guided tour).
 - **Phase 5a (done): toss, Star Picks, phase-based calls.** A pre-match screen (Toss Call, Star Picks), a Powerplay / Middle overs / Death overs label, and call scheduling by phase: Next Over Call in overs 2 to 6 and 16 to 20, Milestone Call before overs 7, 10 and 13. Points go to the room leaderboard with a breakdown by feature.
 - **Phase 1 (done): Matchup Duel.** A solo six-ball hand cricket duel against an AI opponent that learns your picks.
 - **Phase 4 (done): rooms, leaderboard and chat.** Multiplayer rooms on Firebase Realtime Database (no backend, no login): a host-controlled shared replay, members by team with presence, a room leaderboard, two-player Challenge with secret picks, shared Next Over Call, and room chat. Solo mode is unchanged and needs no Firebase.
