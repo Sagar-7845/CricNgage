@@ -8,7 +8,7 @@ import { controlReplay, initialReplay, nextStepAt, positionAt, reachedAt } from 
  *   serverNow: the room's server clock (device time plus the server offset)
  *   write: publish a new replay state (the host's controls call it)
  */
-export function createSyncedFeed(parsed, { serverNow, write, history = null, overHistogram = null, overOutcomes = null, timers = globalThis }) {
+export function createSyncedFeed(parsed, { serverNow, write, history = null, overHistogram = null, overOutcomes = null, milestoneData = null, tossData = null, timers = globalThis }) {
   const source = parsed.events;
   let replay = initialReplay();
   let canControl = false;
@@ -55,6 +55,8 @@ export function createSyncedFeed(parsed, { serverNow, write, history = null, ove
     history,
     overHistogram,
     overOutcomes,
+    milestoneData,
+    tossData,
     getSnapshot: () => snapshot,
     subscribe(listener) {
       listeners.add(listener);

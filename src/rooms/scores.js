@@ -1,6 +1,6 @@
 // The room leaderboard: every award is its own entry (so writes never collide), summed here. Pure.
 
-export const SOURCES = ['over', 'challenge', 'call'];
+export const SOURCES = ['over', 'challenge', 'call', 'milestone', 'toss', 'star'];
 
 /** Points a Play the over verdict earns in a room (a win, or level). */
 export const OVER_WIN_POINTS = 10;

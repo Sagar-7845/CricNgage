@@ -119,6 +119,23 @@ export function useRoom({ code, identity, team }) {
     [db, code, me, feed],
   );
 
+  /** A running total under one fixed key (Star Picks): written again as it grows. */
+  const setRunningPoints = useCallback(
+    (source, ref, points, label) => {
+      if (points <= 0) return;
+      api.setAward(db, code, me, awardKey(source, ref, me), { points, source, label, at: feed.serverNow() }).catch(() => {});
+    },
+    [db, code, me, feed],
+  );
+
+  /** A game card in the chat under a fixed key, so a repeat overwrites itself. */
+  const postGameCard = useCallback(
+    (key, text, ts = feed.serverNow()) => {
+      api.postCard(db, code, key, { tone: 'game', text, label: ballLabel(feed.getSnapshot().events), ts }).catch(() => {});
+    },
+    [db, code, feed],
+  );
+
   const leave = useCallback(async () => {
     await api.leaveRoom(db, code, me).catch(() => {});
   }, [db, code, me]);
@@ -139,6 +156,9 @@ export function useRoom({ code, identity, team }) {
     messages,
     send,
     awardPoints,
+    setRunningPoints,
+    postGameCard,
+    createdAt: room.meta?.createdAt ?? null,
     leave,
     calls: room.calls,
     challenges: room.challenges,

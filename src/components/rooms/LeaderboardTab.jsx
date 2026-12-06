@@ -1,7 +1,7 @@
 import { teamCode, teamSlug } from '../../match/preferences.js';
 import { Sheet } from '../Sheet.jsx';
 
-const SOURCE_LABEL = { over: 'Play the over', challenge: 'Challenge', call: 'Calls' };
+const SOURCE_LABEL = { over: 'Play the over', challenge: 'Challenge', call: 'Next Over Call', milestone: 'Milestone Call', toss: 'Toss Call', star: 'Star Picks' };
 
 /** A compact top-3 strip, used above the chat. */
 export function TopThree({ ranking, me }) {

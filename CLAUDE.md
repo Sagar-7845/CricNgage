@@ -4,6 +4,7 @@ A companion web app for friends watching a live cricket match together. It is bu
 
 ## Status
 
+- **Phase 5a (done): toss, Star Picks, phase-based calls.** A pre-match screen (Toss Call, Star Picks), a Powerplay / Middle overs / Death overs label, and call scheduling by phase: Next Over Call in overs 2 to 6 and 16 to 20, Milestone Call before overs 7, 10 and 13. Points go to the room leaderboard with a breakdown by feature.
 - **Phase 1 (done): Matchup Duel.** A solo six-ball hand cricket duel against an AI opponent that learns your picks.
 - **Phase 4 (done): rooms, leaderboard and chat.** Multiplayer rooms on Firebase Realtime Database (no backend, no login): a host-controlled shared replay, members by team with presence, a room leaderboard, two-player Challenge with secret picks, shared Next Over Call, and room chat. Solo mode is unchanged and needs no Firebase.
 - **Phase 3b.1 (done): Next Over Call as a modal flow.** The call window is a bottom sheet with a countdown ring, a "Calls locked" chip while the over is in play, a verdict pop-up, and a collapsible Calls log. Reusable pieces live in `components/call/`.
@@ -47,6 +48,11 @@ src/
     over.js                Play the over: role from your team, real-over window, settlement
     challenge.js           claims, points from real over data, negotiation, AI responder
     overCall.js            Next Over Call: probabilities, points, window reducer, settlement, display helpers
+    phases.js              Powerplay / Middle / Death overs and which call opens before each over
+    toss.js                Toss Call: pricing and settlement against the real toss
+    starPicks.js           Star Picks: ball-by-ball scoring, captain 2x, vice-captain 1.5x, big-moment cards
+    milestones.js          Milestone Call: generated yes or no calls, settlement, window reducer
+    prematch.js            remembers your Toss Call and Star Picks; the 2 minute room window
     preferences.js         remembered team + challenge points (localStorage), team codes
     syncFeed.js            MatchFeed that follows the room's shared replay clock
   data/                    Cricsheet match file + derived head-to-head (see data/README.md)
@@ -59,7 +65,8 @@ src/
   hooks/useMatchFeed.js    subscribe React to a MatchFeed
   MatchApp.jsx             the match companion (solo, or a room via the `session` prop)
   components/              UI only. Components read game state and dispatch actions; they hold no rules.
-    room/                  Match Room, contest setup, comparison, live strip, Next Over Call
+    room/                  Match Room, contest setup, comparison, live strip, Next Over Call, Milestone Call
+    prematch/              pre-match screen (Toss Call, Star Picks) and the live Star Picks strip
     call/                  reusable call UI: CallSheet, CallVerdict, CallChip
     rooms/                 room UI: entry, room card, tab bar, chat, leaderboard, challenge sheet, room duel
   styles/
@@ -111,6 +118,16 @@ src/
 - **Navigation**: in a room a bottom tab bar has Match, Chat, Leaderboard and Calls. Call sheets, verdicts and challenge sheets appear over any tab. Duels and results are full screens without the bar. No call sheet or verdict opens during a duel.
 - **Emoji exception**: the six chat reactions are emoji on request. Nothing else in the UI uses emoji.
 - **Testing**: pure room logic (codes, members and host, shared clock, scores, chat limits, challenge reveal, takeover) is unit tested. The database adapter is exercised by hand with two browser windows. Do not leave a dev server running while the tests run if they start failing with "reading 'config'": clear `node_modules/.vitest-cache` and re-run.
+
+## Phase 5a: pre-match, Star Picks and phase-based calls
+
+- **Phases** (`match/phases.js`): Powerplay overs 1 to 6, Middle overs 7 to 15, Death overs 16 to 20; a small label sits on the live scoreboard. Windows open at the end of an over for the next one: **Next Over Call** before overs 2 to 6 and 16 to 20; **Milestone Call** before overs 7, 10 and 13 (so it covers overs 7 to 9, 10 to 12, 13 to 15); nothing in between, where the quiet-spell moments (Play the over, Challenge) stay active as before. Over 1 has no window (the match has not started).
+- **Pre-match** (`components/prematch/`): shown until the match starts (`events.length > 0` or playing). Your picks lock at that moment, which is the same instant as the innings opening, up to one ball (40 s at 1x) before the first ball is bowled. Picks are remembered per place (solo, or the room code) under `cricngage.prematch`. In a room the host can press Start only after a 2 minute window counted from the room's creation (`prematch.js`); in solo the button skips the wait.
+- **Toss Call** (`toss.js`): call which team wins the toss (10 divided by 0.5 = 20 points) and whether the winner bats or bowls (10 divided by that decision's share of all IPL tosses, from `data/ipl-toss.json`). The two parts are independent. The real toss comes from the match file (`info.toss`) and is settled when the match starts.
+- **Star Picks** (`starPicks.js`): captain and vice-captain from both XIs (the match file has no role labels, so players are listed by team only). Scoring from the feed: 1 per run, +1 per four, +2 per six, +8 on reaching 30 and a further +16 on reaching 50, 25 per wicket (bowler credit), 8 per catch, run-out or stumping for each fielder named. Captain 2x, vice-captain 1.5x. A live strip shows both players and the total. In a room the rounded total is written under one fixed leaderboard key (`star-total-{id}`) and grows as the match goes; a chat card posts when one ball is worth 12 or more to a pick (`Sagar's captain Samson hits a six: +16`).
+- **Milestone Call** (`milestones.js`): at the window, 2 or 3 yes or no calls from the live state: the team reaches the round number (a multiple of 10) whose archive chance is closest to 50%, or the next 10 up when only a total fits, by the end of the span; the batter closest to a fifty (on 25 to 49) reaches 50; the current partnership (10 to 49) reaches 50 before a wicket. Each shows its chance and points (10 divided by the chance, chance clamped to 5% to 95%), and settles the moment it is decided (reached, out, partnership broken, span over, innings over), with a verdict pop-up. Chances come from `data/ipl-milestones.json`, built offline by `scripts/build-phase5-data.mjs` from the Cricsheet archive: the batter's chance by exact score, the partnership's by its runs, and the runs added in the next 3 overs by completed overs and wickets down. The 30-second sheet, lock, auto-lock and 1x rules match Next Over Call. No window opens during a duel.
+- **Leaderboard sources**: Play the over, Challenge, Next Over Call, Milestone Call, Toss Call, Star Picks; the leaderboard shows the breakdown by feature.
+- **Data**: the Phase 5a data is derived from the full archive and shipped as two small files; the archive itself is never committed.
 
 ## The AI opponent (ensemble)
 

@@ -3006,3 +3006,130 @@ a.btn {
   color: var(--c-chalk);
   font-size: 12px;
 }
+
+/* Phase 5a: phase label, pre-match, Star Picks strip, toss line */
+.live__innings {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.live__phase {
+  font-family: var(--font-display);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--c-cream);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-s);
+  padding: 1px var(--space-2);
+}
+.live__phase[data-phase='powerplay'] {
+  border-color: var(--c-ball);
+  color: var(--c-ball);
+}
+.live__phase[data-phase='death'] {
+  border-color: var(--c-leather);
+}
+
+.prematch {
+  display: grid;
+  gap: var(--space-3);
+}
+.prematch__head {
+  display: grid;
+  gap: var(--space-1);
+}
+.prematch__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 28px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-cream);
+}
+.prematch__timer {
+  margin: 0 0 var(--space-3);
+  color: var(--c-chalk);
+}
+.prematch__timer strong {
+  font-family: var(--font-display);
+  font-size: 24px;
+  color: var(--c-cream);
+}
+.prematch .call-row[disabled] {
+  opacity: 0.6;
+}
+
+.starstrip {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-left: 3px solid var(--c-ball);
+  border-radius: var(--radius-s);
+}
+.starstrip__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--c-chalk);
+}
+.starstrip__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.starstrip__list li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+.starstrip__role {
+  font-family: var(--font-display);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--c-chalk);
+  min-width: 56px;
+}
+.starstrip__name {
+  color: var(--c-cream);
+  font-weight: 600;
+}
+.starstrip__pts {
+  font-family: var(--font-display);
+  font-size: 24px;
+  color: var(--c-ball);
+}
+.starstrip__total {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--c-chalk);
+  font-size: 14px;
+}
+
+.tossline {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--c-line);
+  color: var(--c-chalk);
+  font-size: 14px;
+}
+.tossline__tag {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--c-cream);
+  margin-right: var(--space-2);
+}
+.tossline strong {
+  color: var(--c-ball);
+}

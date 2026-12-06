@@ -60,7 +60,7 @@ export function CallVerdict({ verdict, onDismiss, autoDismissMs = VERDICT_MS }) 
           ))}
         </ul>
         <span className="verdict__total">
-          This over <strong>{verdict.total > 0 ? `+${verdict.total}` : '0'}</strong> points
+          {verdict.totalLabel ?? 'This over'} <strong>{verdict.total > 0 ? `+${verdict.total}` : '0'}</strong> points
         </span>
       </button>
     </div>

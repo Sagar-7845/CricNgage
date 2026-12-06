@@ -108,3 +108,6 @@ const ball = (code, cid, k) => `challenges/${cid}/picks/${k}`;
 export const commitPick = (db, code, cid, k, id, hash) => set(at(db, code, `${ball(code, cid, k)}/commits/${id}`), hash);
 export const revealPick = (db, code, cid, k, id, reveal) => set(at(db, code, `${ball(code, cid, k)}/reveals/${id}`), reveal);
 export const markTakeover = (db, code, cid, id) => update(at(db, code, `challenges/${cid}/takeover`), { [id]: true });
+
+/** A running total with a fixed key (Star Picks): the same player writes it again as it grows. */
+export const setAward = (db, code, id, key, a) => set(at(db, code, `scores/${id}/${key}`), a);

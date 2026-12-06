@@ -3,6 +3,11 @@ import { clearModel, loadModel, saveModel } from './game/memoryStore.js';
 import { addPoints, settleClaim } from './match/challenge.js';
 import { shortName } from './match/cricsheet.js';
 import { createCurrentFeed } from './match/currentMatch.js';
+import { createMilestoneState, milestoneReducer } from './match/milestones.js';
+import { windowKind } from './match/phases.js';
+import { loadPrematch, savePrematch } from './match/prematch.js';
+import { bigMoments, starSummary } from './match/starPicks.js';
+import { settleToss, tossVerdict } from './match/toss.js';
 import { WINDOW_SECONDS, callReducer, createCallState, overOutcome, probabilities, tallyCalls, verdictView } from './match/overCall.js';
 import { batterSide, overInnings, realOver, roleFor, settleOver } from './match/over.js';
 import { loadPoints, loadTeam, savePoints, saveTeam } from './match/preferences.js';
@@ -21,6 +26,9 @@ import { OverResult } from './components/room/OverResult.jsx';
 import { PlayOverSetup } from './components/room/PlayOverSetup.jsx';
 import { TeamPicker } from './components/room/TeamPicker.jsx';
 import { CallsLog } from './components/room/NextOverCall.jsx';
+import { MilestoneCallSheet, MilestoneLog } from './components/room/MilestoneCall.jsx';
+import { PreMatch, TossLine } from './components/prematch/PreMatch.jsx';
+import { StarStrip } from './components/prematch/StarStrip.jsx';
 import { createRoomChallenge, roleIn, settleRoomChallenge } from './rooms/roomChallenge.js';
 import { overPoints } from './rooms/scores.js';
 import { unreadCount } from './rooms/chat.js';
@@ -80,6 +88,8 @@ export default function MatchApp({ session = null, rooms }) {
   // Next Over Call: a window opens at the end of each over, unless a Play the over duel is on.
   const callProbs = useMemo(() => (feed.overOutcomes ? probabilities(feed.overOutcomes) : null), [feed]);
   const [calls, dispatchCalls] = useReducer(callReducer, undefined, createCallState);
+  // Milestone Call: the middle overs' version, every 3 overs (see match/phases.js).
+  const [milestones, dispatchMilestones] = useReducer(milestoneReducer, undefined, createMilestoneState);
   // No call window or verdict pop-up while a duel is on: they would cut across the picks.
   const overDuelOn = screen.name === 'duel' || screen.name === 'room-duel';
   const blockedRef = useRef(false);
@@ -93,14 +103,19 @@ export default function MatchApp({ session = null, rooms }) {
       if (emitted !== null) now = emitted - (feed.serverNow() - Date.now());
     }
     const fresh = Date.now() - now < (WINDOW_SECONDS - 2) * 1000;
-    dispatchCalls({ type: 'events', events, probs: callProbs, now, maxOvers: feed.info.overs, blocked: blockedRef.current, fresh });
+    const shared = { events, now, maxOvers: feed.info.overs, blocked: blockedRef.current, fresh };
+    dispatchCalls({ type: 'events', ...shared, probs: callProbs, opensBefore: (n) => windowKind(n) === 'over' });
+    if (feed.milestoneData) dispatchMilestones({ type: 'events', ...shared, data: feed.milestoneData, opensBefore: (n) => windowKind(n) === 'milestone' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [events, feed, callProbs]);
   useEffect(() => {
-    if (!overDuelOn) dispatchCalls({ type: 'clear-skipped' });
+    if (!overDuelOn) {
+      dispatchCalls({ type: 'clear-skipped' });
+      dispatchMilestones({ type: 'clear-skipped' });
+    }
   }, [overDuelOn]);
   // The call is only fair at a pace you can follow: drop to 1x when a window opens.
-  const windowId = calls.window?.id;
+  const windowId = calls.window?.id ?? milestones.window?.id;
   useEffect(() => {
     if (windowId && feed.setSpeed) feed.setSpeed(1); // in a room only the host's call counts
   }, [windowId, feed]);
@@ -124,16 +139,75 @@ export default function MatchApp({ session = null, rooms }) {
       session.awardPoints('call', h.id, h.points, `Over ${h.over + 1} calls`);
     }
   }, [calls.history, session]);
+  const awardedMilestones = useRef(new Set());
+  useEffect(() => {
+    if (!session) return;
+    for (const h of milestones.history) {
+      if (awardedMilestones.current.has(h.id)) continue;
+      awardedMilestones.current.add(h.id);
+      session.awardPoints('milestone', h.id, h.total, 'Milestone Call');
+    }
+  }, [milestones.history, session]);
+  const chooseMilestone = useCallback((call, choice) => dispatchMilestones({ type: 'choose', call, choice }), []);
+  const expireMilestone = useCallback(() => dispatchMilestones({ type: 'expire' }), []);
+  const lockMilestones = useCallback(() => dispatchMilestones({ type: 'lock' }), []);
   const chooseCall = useCallback((categoryId, choice) => dispatchCalls({ type: 'choose', category: categoryId, choice }), []);
   const expireCall = useCallback(() => dispatchCalls({ type: 'expire' }), []);
   const lockCalls = useCallback(() => dispatchCalls({ type: 'lock' }), []);
 
   // Verdict pop-up: shown once for each settled over, never during a duel.
-  const [verdictSeen, setVerdictSeen] = useState(null);
+  const [seenVerdicts, setSeenVerdicts] = useState([]);
   const latest = calls.history[0];
   const crowd = session && latest ? tallyCalls(session.calls[latest.id], overOutcome(events, latest.innings, latest.over)) : null;
-  const verdict = latest && latest.id !== verdictSeen && !overDuelOn ? verdictView(latest, crowd) : null;
-  const dismissVerdict = useCallback(() => setVerdictSeen(latest?.id ?? null), [latest]);
+  // Toss Call, settled once the match starts.
+  const started = events.length > 0 || status.playing;
+  const [pre, setPre] = useState(() => (session ? loadPrematch(session.code) : loadPrematch('solo')));
+  const changePre = (patch) => {
+    const next = { ...pre, ...patch };
+    setPre(next);
+    savePrematch(session ? session.code : 'solo', next);
+  };
+  const realToss = feed.info.toss;
+  const tossSettled = useMemo(
+    () => (started && realToss && feed.tossData && (pre.toss.winner || pre.toss.decision) ? settleToss(pre.toss, realToss, feed.tossData) : null),
+    [started, realToss, feed, pre.toss],
+  );
+  useEffect(() => {
+    if (!session || !tossSettled) return;
+    for (const v of tossSettled.verdicts) {
+      session.awardPoints('toss', v.category, v.points, 'Toss Call', { card: v.correct ? `${session.identity.nickname} called the ${v.category === 'winner' ? 'toss' : 'toss decision'} (+${v.points})` : null });
+    }
+  }, [tossSettled, session]);
+  // One pop-up at a time: the toss, then milestone calls as they are decided, then the over's calls.
+  const candidates = [
+    tossSettled && tossSettled.verdicts.length > 0 ? tossVerdict(tossSettled, realToss) : null,
+    ...[...milestones.history].reverse(),
+    latest ? verdictView(latest, crowd) : null,
+  ].filter(Boolean);
+  const verdict = overDuelOn ? null : (candidates.find((v) => !seenVerdicts.includes(v.id)) ?? null);
+  const dismissVerdict = useCallback(() => setSeenVerdicts((s) => (verdict ? [...s, verdict.id] : s)), [verdict]);
+
+  // Star Picks: live points from the feed. In a room they go on the leaderboard and big moments in the chat.
+  const star = useMemo(() => starSummary(pre.star, events), [pre.star, events]);
+  useEffect(() => {
+    if (session && started) session.setRunningPoints('star', 'total', star.total, 'Star Picks');
+  }, [session, started, star.total]);
+  const starSeen = useRef(null);
+  useEffect(() => {
+    if (starSeen.current === null) {
+      starSeen.current = events.length;
+      return;
+    }
+    const fresh = events.slice(starSeen.current);
+    starSeen.current = events.length;
+    if (!session || fresh.length === 0) return;
+    for (const c of bigMoments(pre.star, fresh)) {
+      const when = feed.emittedAt(c.seq + 1) ?? feed.serverNow();
+      if (feed.serverNow() - when > 15000) continue;
+      session.postGameCard(`sp-${session.me}-${c.key}`, `${session.identity.nickname}'s ${c.text}`, when);
+    }
+  }, [events, pre.star, session, feed]);
+
   // The AI's memory of the player, persisted in localStorage after every ball.
   const [model, setModel] = useState(() => loadModel());
   const [duelId, setDuelId] = useState(0);
@@ -294,7 +368,7 @@ export default function MatchApp({ session = null, rooms }) {
   return (
     <div className={`app${inRoomTabs ? ' app--tabs' : ''}`}>
       {screen.name !== 'room' && <LiveStrip sb={sb} status={status} />}
-      <CallPrompt calls={calls} blocked={overDuelOn} />
+      <CallPrompt calls={{ skipped: calls.skipped ?? milestones.skipped }} blocked={overDuelOn} />
 
       {needTeam && <TeamPicker info={feed.info} onPick={chooseTeam} />}
 
@@ -306,6 +380,7 @@ export default function MatchApp({ session = null, rooms }) {
             <h1 className="room__title"><span className="tape-tag">Calls</span></h1>
           </header>
           <CallsLog calls={calls} open />
+          <MilestoneLog milestones={milestones} />
         </main>
       )}
 
@@ -329,6 +404,23 @@ export default function MatchApp({ session = null, rooms }) {
           announce={announce}
           calls={calls}
           callProbs={callProbs}
+          milestones={feed.milestoneData ? milestones : null}
+          prematch={
+            started || !feed.tossData ? null : (
+              <PreMatch
+                info={feed.info}
+                tossData={feed.tossData}
+                toss={pre.toss}
+                star={pre.star}
+                onToss={(toss) => changePre({ toss })}
+                onStar={(star) => changePre({ star })}
+                room={session ? { createdAt: session.createdAt, isHost: session.isHost, now: feed.serverNow } : null}
+                onStart={() => feed.play()}
+              />
+            )
+          }
+          tossLine={started ? <TossLine real={realToss} settled={tossSettled} /> : null}
+          starStrip={started && (star.captain || star.vice) ? <StarStrip summary={star} /> : null}
         />
       )}
 
@@ -406,6 +498,9 @@ export default function MatchApp({ session = null, rooms }) {
 
       {callProbs && (
         <NextOverCallSheet calls={calls} probs={callProbs} onChoose={chooseCall} onLock={lockCalls} onExpire={expireCall} />
+      )}
+      {feed.milestoneData && (
+        <MilestoneCallSheet milestones={milestones} onChoose={chooseMilestone} onLock={lockMilestones} onExpire={expireMilestone} />
       )}
       <CallVerdict verdict={verdict} onDismiss={dismissVerdict} />
 

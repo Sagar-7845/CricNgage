@@ -100,7 +100,7 @@ export function CallPrompt({ calls, blocked }) {
   if (!blocked || !calls.skipped) return null;
   return (
     <p className="call-prompt" role="status">
-      Next Over Call is closed while you play a duel. It opens again at the end of the next over.
+      Calls are closed while you play a duel. They open again at the next call window.
     </p>
   );
 }

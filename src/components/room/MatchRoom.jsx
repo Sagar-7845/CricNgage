@@ -2,7 +2,9 @@ import { useEffect, useRef } from 'react';
 import { shortName } from '../../match/cricsheet.js';
 import { realOver } from '../../match/over.js';
 import { teamCode, teamSlug } from '../../match/preferences.js';
+import { phaseNow } from '../../match/phases.js';
 import { overs } from '../../match/stats.js';
+import { LiveMilestonesChip, MilestoneLog } from './MilestoneCall.jsx';
 import { FlapBoard } from '../SplitFlap.jsx';
 import { momentCopy } from './moments.js';
 import { CallsLog, LockedCallsChip } from './NextOverCall.jsx';
@@ -13,7 +15,7 @@ function formatDate(iso) {
   return new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
-function LiveBoard({ info, sb, calls, callProbs }) {
+function LiveBoard({ info, sb, calls, callProbs, milestones }) {
   if (!sb.started) {
     return (
       <section className="live" aria-label="Live scoreboard">
@@ -32,7 +34,10 @@ function LiveBoard({ info, sb, calls, callProbs }) {
           <span className="team-dot" aria-hidden="true" />
           {sb.battingTeam}
         </span>
-        <span className="live__innings">{sb.innings === 1 ? '1st innings' : 'Chase'}</span>
+        <span className="live__innings">
+          <span className="live__phase" data-phase={phaseNow(sb.legalBalls).id}>{phaseNow(sb.legalBalls).label}</span>
+          {sb.innings === 1 ? '1st innings' : 'Chase'}
+        </span>
       </div>
       <div className="live__score">
         <FlapBoard value={sb.runs} pad={3} size="l" label={`${sb.runs} runs`} />
@@ -43,6 +48,7 @@ function LiveBoard({ info, sb, calls, callProbs }) {
         </span>
       </div>
       {callProbs && <LockedCallsChip calls={calls} probs={callProbs} />}
+      {milestones && <LiveMilestonesChip milestones={milestones} />}
       <dl className="live__rates">
         <div>
           <dt>Run rate</dt>
@@ -110,7 +116,7 @@ function MomentCard({ moment, primary, team, events, onAct, onDismiss }) {
 }
 
 /** Home screen: live scoreboard, replay controls, ticker, moments and the solo duel. */
-export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, moments, onMoment, onDismiss, onSolo, onOpenSettings, announce, calls, callProbs, roomPanel = null, roomsPanel = null, showCallsLog = true }) {
+export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, moments, onMoment, onDismiss, onSolo, onOpenSettings, announce, calls, callProbs, roomPanel = null, roomsPanel = null, showCallsLog = true, prematch = null, tossLine = null, starStrip = null, milestones = null }) {
   const headingRef = useRef(null);
   useEffect(() => {
     headingRef.current?.focus();
@@ -144,9 +150,16 @@ export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, 
         </span>
       </div>
 
-      <LiveBoard info={info} sb={sb} calls={calls} callProbs={callProbs} />
-      <ReplayControls feed={feed} status={status} speedLocked={Boolean(calls?.window)} />
-      <Ticker events={events} />
+      {prematch}
+      {!prematch && (
+        <>
+          <LiveBoard info={info} sb={sb} calls={calls} callProbs={callProbs} milestones={milestones} />
+          {tossLine}
+          {starStrip}
+          <ReplayControls feed={feed} status={status} speedLocked={Boolean(calls?.window || milestones?.window)} />
+          <Ticker events={events} />
+        </>
+      )}
 
       <section className="game-area" aria-labelledby="moments-h">
         <h2 id="moments-h" className="panel__title">Moments</h2>
@@ -174,6 +187,7 @@ export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, 
       {roomsPanel}
 
       {callProbs && showCallsLog && <CallsLog calls={calls} />}
+      {milestones && showCallsLog && <MilestoneLog milestones={milestones} />}
 
       <p className="room__credit">
         Ball-by-ball data from <a href="https://cricsheet.org" target="_blank" rel="noreferrer">Cricsheet</a>, ODC-By 1.0.
