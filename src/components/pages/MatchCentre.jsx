@@ -1,4 +1,6 @@
 import { teamCode, teamSlug } from '../../match/preferences.js';
+import { Empty } from '../ui/Empty.jsx';
+import { IconPlay } from '../icons.jsx';
 import { LiveBoard, MomentCard, formatDate } from '../room/MatchRoom.jsx';
 import { ReplayControls, Ticker } from '../room/ReplayParts.jsx';
 import { InfoTip } from '../InfoTip.jsx';
@@ -19,10 +21,11 @@ export function ReplayTag({ info }) {
  * Match Centre: the scoreboard (on narrow and mid screens; wide screens keep it in the left
  * column), the replay controls, the ball strip and the current moment.
  */
-export function MatchCentre({ feed, info, sb, events, status, team, calls, callProbs, milestones, extraLock, reviewButton, prematch, tossLine, starStrip, showScore, moments, onMoment, onDismiss, onPlayPage, announce }) {
+export function MatchCentre({ feed, info, sb, events, status, team, calls, callProbs, milestones, extraLock, reviewButton, prematch, tossLine, starStrip, showScore, ribbon = null, moments, onMoment, onDismiss, onPlayPage, announce }) {
   const current = moments[0] ?? null;
   return (
     <div className="page page--match">
+      {ribbon}
       <ReplayTag info={info} />
       {prematch}
       {!prematch && (
@@ -45,7 +48,7 @@ export function MatchCentre({ feed, info, sb, events, status, team, calls, callP
             )}
           </>
         ) : (
-          <p className="muted">Nothing yet. Big contests and quiet spells show up here.</p>
+          <Empty icon={IconPlay}>All quiet. Big moments pop up here.</Empty>
         )}
       </section>
       <p className="sr-only" aria-live="polite">{announce}</p>

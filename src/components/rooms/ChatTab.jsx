@@ -3,6 +3,8 @@ import { MAX_LENGTH, REACTIONS, REACTION_NAMES } from '../../rooms/chat.js';
 import { teamSlug } from '../../match/preferences.js';
 import { TopThree } from './LeaderboardTab.jsx';
 import { FanAvatar } from '../avatars/FanAvatar.jsx';
+import { Empty } from '../ui/Empty.jsx';
+import { IconChat } from '../icons.jsx';
 
 const NEAR_BOTTOM_PX = 48;
 
@@ -90,7 +92,7 @@ export function ChatTab({ room, onRead, embedded = false }) {
       {!embedded && <TopThree ranking={standings.ranking} me={me} />}
       <div className="chat__wrap">
         <ol className="chat__list" ref={listRef} onScroll={onScroll} role="log" aria-label="Room chat">
-          {messages.length === 0 && <li className="chat__empty">No messages yet. Say something, or send a reaction.</li>}
+          {messages.length === 0 && <li className="chat__empty"><Empty icon={IconChat}>Quiet in here. Say hi or send a reaction.</Empty></li>}
           {messages.map((m) => <Message key={m.key} m={m} me={me} />)}
         </ol>
         {newCount > 0 && (
@@ -99,6 +101,7 @@ export function ChatTab({ room, onRead, embedded = false }) {
           </button>
         )}
       </div>
+      <div className="chat__dock">
       <div className="reactions" role="group" aria-label="Quick reactions">
         {REACTIONS.map((e, i) => (
           <button key={e} type="button" className="reactions__btn" aria-label={REACTION_NAMES[i]} onClick={() => react(e)}>
@@ -122,6 +125,7 @@ export function ChatTab({ room, onRead, embedded = false }) {
           <p className="composer__note" role="status">{note || `${MAX_LENGTH - text.length} left`}</p>
         )}
       </form>
+      </div>
     </Root>
   );
 }

@@ -16,6 +16,7 @@ export function DeathOverSheet({ calls, captain, probs, onChooseCall, onChooseBo
   const n = (cw ? callCount(cw.calls) : 0) + (kw?.choice ? 1 : 0);
   return (
     <CallSheet
+      overlay="death"
       window={open}
       title={open ? `Death over: over ${cw.over + 1}` : ''}
       subtitle="Captain's Call, then Next Over Call."

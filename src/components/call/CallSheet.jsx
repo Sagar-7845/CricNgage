@@ -1,5 +1,10 @@
 import { useEffect, useId, useState } from 'react';
 import { ResponsiveSheet } from '../ui/ResponsiveSheet.jsx';
+import { useOverlayHidden } from '../../overlays/OverlayContext.jsx';
+import { fireStamp } from '../../overlays/stamp.js';
+import { tick } from '../../fx/sound.js';
+
+export const URGENT_SECONDS = 5;
 
 /** Whole seconds left until `openedAt + seconds`, ticking four times a second. Calls onExpire once at zero. */
 export function useCountdown(window, onExpire) {
@@ -28,7 +33,7 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 export function CountdownRing({ left, total }) {
   const fraction = total > 0 ? Math.max(0, Math.min(1, left / total)) : 0;
   return (
-    <span className="ring" role="timer" aria-label={`${left} seconds left`}>
+    <span className={`ring${left > 0 && left <= URGENT_SECONDS ? ' is-urgent' : ''}`} role="timer" aria-label={`${left} seconds left`}>
       <svg viewBox="0 0 56 56" aria-hidden="true">
         <circle className="ring__track" cx="28" cy="28" r={RADIUS} />
         <circle
@@ -55,10 +60,19 @@ export function CountdownRing({ left, total }) {
  *  action       { label, onClick, variant?, disabled? } the primary button
  *  dismissible  false: Escape and a tap outside do nothing (DRS Call: the window ends at its lock, not before)
  */
-export function CallSheet({ window, title, subtitle, onExpire, onClose, action, dismissible = true, children }) {
+export function CallSheet({ window, title, subtitle, onExpire, onClose, action, dismissible = true, overlay = 'call', children }) {
   const titleId = useId();
-  const open = Boolean(window);
+  // Another overlay may be showing: this sheet waits (its countdown keeps running) and reappears after.
+  const hidden = useOverlayHidden(overlay);
+  const open = Boolean(window) && !hidden;
   const left = useCountdown(window, onExpire);
+  useEffect(() => {
+    if (open && left > 0 && left <= URGENT_SECONDS) tick(); // a soft tick, only when sound is on
+  }, [left, open]);
+  const press = () => {
+    if (action.variant !== 'ghost' && /^Lock/.test(action.label)) fireStamp('Locked');
+    action.onClick();
+  };
 
   return (
     <ResponsiveSheet open={open} onOpenChange={(o) => !o && onClose()} title={title} dismissible={dismissible} light className="sheet sheet--call">
@@ -77,7 +91,7 @@ export function CallSheet({ window, title, subtitle, onExpire, onClose, action, 
               type="button"
               className={`btn btn--wide ${action.variant === 'ghost' ? 'btn--ghost' : 'btn--primary'}`}
               disabled={action.disabled}
-              onClick={action.onClick}
+              onClick={press}
             >
               {action.label}
             </button>

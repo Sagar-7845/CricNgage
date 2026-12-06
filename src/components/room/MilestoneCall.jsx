@@ -1,4 +1,6 @@
 import { optionsFor } from '../../match/milestones.js';
+import { Empty } from '../ui/Empty.jsx';
+import { IconCalls } from '../icons.jsx';
 import { CallChip } from '../call/CallChip.jsx';
 import { CallSheet } from '../call/CallSheet.jsx';
 
@@ -62,9 +64,7 @@ export function MilestoneLog({ milestones }) {
         </span>
       </summary>
       {milestones.history.length === 0 && milestones.live.length === 0 ? (
-        <p className="game-area__empty">
-          Yes or no calls open before overs 7, 10 and 13.
-        </p>
+        <Empty icon={IconCalls}>Yes or no calls open before overs 7, 10 and 13.</Empty>
       ) : (
         <ul className="calls-log__list">
           {milestones.live.map((c) => (

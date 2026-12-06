@@ -26,6 +26,7 @@ export function DrsCallSheet({ drs, data, onChoose, onExpire }) {
   const fan = Boolean(c?.review.fan);
   return (
     <CallSheet
+      overlay="drs"
       window={open}
       title="DRS Call"
       subtitle="Calls lock 20 seconds after the review starts. Tap again to take a call back."

@@ -1,4 +1,6 @@
 import { callCount, callPoints, callSummary, categoriesFor } from '../../match/overCall.js';
+import { Empty } from '../ui/Empty.jsx';
+import { IconCalls } from '../icons.jsx';
 import { CallChip } from '../call/CallChip.jsx';
 import { CallSheet } from '../call/CallSheet.jsx';
 
@@ -75,9 +77,7 @@ export function CallsLog({ calls, open = false }) {
         </span>
       </summary>
       {calls.history.length === 0 ? (
-        <p className="game-area__empty">
-          A call opens after every over.
-        </p>
+        <Empty icon={IconCalls}>Your first call opens after the next over.</Empty>
       ) : (
         <ul className="calls-log__list">
           {calls.history.map((h) => (

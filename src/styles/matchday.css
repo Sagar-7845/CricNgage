@@ -203,4 +203,84 @@
 .fx-stumps--card { position: absolute; left: 50%; top: 150px; bottom: auto; }
 .verdict--lost { border-color: var(--c-leather); }
 .verdict--won { border-color: var(--c-action); }
-.burst-layer { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
+.burst-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+/* result screens sit above their own confetti, so it never covers text */
+.screen > *:not(.burst-layer) { position: relative; z-index: 1; }
+
+/* ---------- Empty states ---------- */
+.empty { display: flex; align-items: center; gap: var(--space-3); margin: 0; padding: var(--space-3) 0; color: var(--c-chalk); font-size: 15px; }
+.empty__icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--c-surface-raised); color: var(--c-me-text, var(--c-chalk)); }
+.chat__empty { list-style: none; }
+
+/* ---------- Empty states ---------- */
+.empty { display: flex; align-items: center; gap: var(--space-3); margin: 0; padding: var(--space-3) 0; color: var(--c-chalk); font-size: 15px; }
+.empty__icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--c-surface-raised); color: var(--c-me-text, var(--c-chalk)); }
+.chat__empty { list-style: none; }
+
+/* ---------- Broadcast banner ---------- */
+.banner { position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 120px); z-index: 60; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); pointer-events: none; background: linear-gradient(90deg, var(--c-action), color-mix(in srgb, var(--c-action) 70%, var(--c-pitch))); color: var(--c-action-ink); box-shadow: 0 6px 26px var(--c-ball-glow); border-block: 2px solid var(--c-cream); }
+.banner--wicket { background: linear-gradient(90deg, var(--c-leather), color-mix(in srgb, var(--c-leather) 60%, var(--c-pitch))); color: var(--c-cream); }
+.banner--fifty, .banner--hundred { background: linear-gradient(90deg, var(--c-mi-gold), color-mix(in srgb, var(--c-mi-gold) 70%, var(--c-pitch))); color: var(--c-pitch); }
+.banner__text { display: grid; line-height: 1; min-width: 0; flex: 1; }
+.banner__title { font-family: var(--font-display); font-weight: 900; font-size: clamp(30px, 8vw, 52px); letter-spacing: 0.01em; }
+.banner__player { font-size: 14px; opacity: 0.9; margin-top: var(--space-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.banner__trail { display: flex; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.banner__trail li { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: color-mix(in srgb, var(--c-pitch) 45%, transparent); color: var(--c-cream); font-family: var(--font-display); font-weight: 800; font-size: 14px; }
+.banner__trail li.is-w { background: var(--c-leather); }
+.banner__trail li.is-last { outline: 2px solid var(--c-cream); }
+@media (max-width: 420px) { .banner__trail li { width: 22px; height: 22px; font-size: 12px; } .banner__trail { gap: 2px; } }
+
+/* ---------- Lock stamp ---------- */
+.stamp-layer { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; pointer-events: none; }
+.stamp { padding: var(--space-2) var(--space-5); border: 4px solid var(--c-action-text); border-radius: var(--radius-s); color: var(--c-action-text); background: color-mix(in srgb, var(--c-pitch) 80%, transparent); font-family: var(--font-display); font-weight: 900; font-size: 44px; letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* ---------- Countdown ring: the last 5 seconds ---------- */
+.ring.is-urgent .ring__arc { stroke: var(--c-leather-text); }
+.ring.is-urgent .ring__secs { color: var(--c-leather-text); }
+.ring.is-urgent { animation: ring-beat 1s ease-in-out infinite; }
+@keyframes ring-beat { 50% { transform: scale(1.08); } }
+.reduce-fx .ring.is-urgent { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ring.is-urgent { animation: none; } }
+
+/* ---------- Momentum ribbon ---------- */
+.ribbon { display: grid; gap: var(--space-1); margin-bottom: var(--space-3); }
+.ribbon__labels { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--font-display); font-weight: 800; font-size: 15px; color: var(--c-cream); }
+.ribbon__labels strong { font-size: 18px; }
+.ribbon__swing { font-size: 12px; letter-spacing: 0.06em; color: var(--c-action-text); animation: rise var(--dur-med) both; }
+.ribbon__bar { position: relative; display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--c-default-fill); }
+.ribbon__side { display: block; height: 100%; background: var(--c-default-fill); }
+.ribbon__side--b { flex: 1; }
+.ribbon__side[data-team='mi'] { background: var(--c-mi-fill); }
+.ribbon__side[data-team='csk'] { background: var(--c-csk-fill); }
+.ribbon__mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--c-cream); opacity: 0.6; }
+.ribbon__note { margin: 0; font-size: 12px; color: var(--c-chalk); }
+.ribbon.is-swinging .ribbon__bar { animation: ribbon-pulse 0.9s ease-out; }
+@keyframes ribbon-pulse { 0% { box-shadow: 0 0 0 0 var(--c-ball-glow); height: 6px; } 40% { box-shadow: 0 0 14px 4px var(--c-ball-glow); height: 10px; } 100% { box-shadow: 0 0 0 0 transparent; height: 6px; } }
+@media (prefers-reduced-motion: reduce) { .ribbon.is-swinging .ribbon__bar, .ribbon__swing { animation: none; } }
+
+/* ---------- Sound toggle ---------- */
+.sound-toggle.is-on { color: var(--c-action-text); }
+
+.count-up { font-variant-numeric: tabular-nums; }
+/* ---------- Chat input pinned above the tab bar on phones ---------- */
+.chat__dock { display: grid; gap: var(--space-2); }
+.shell--narrow .chat--embedded .chat__dock { position: sticky; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 5; padding: var(--space-2) 0 var(--space-2); background: linear-gradient(to top, var(--c-pitch) 85%, transparent); }
+.shell--narrow .chat--embedded .chat__wrap { height: min(48dvh, 420px); }
+.share { display: grid; gap: var(--space-2); margin-top: var(--space-4); } .share__note { margin: 0; min-height: 1.2em; color: var(--c-chalk); font-size: 14px; }
+
+/* the win badge and the loss line sit below the verdict card, never across its text */
+.celebrate { align-content: end; padding: 0 var(--space-4) calc(env(safe-area-inset-bottom) + 96px); }
+.shell--wide ~ .celebrate, .celebrate { }
+.verdict--lost { background: color-mix(in srgb, var(--c-leather) 32%, var(--c-surface)); }
+.fx-stumps--card { top: auto; bottom: 130px; }
+
+/* celebration confetti and flashes: above the stadium, below every page and sheet */
+.fx-behind { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.fx-behind .celebrate__flash, .fx-behind .celebrate__dim, .fx-behind .confetti { position: absolute; inset: 0; }
+.shell { position: relative; z-index: 1; }
+
+/* a tidy phone header: the sound toggle fits beside the title */
+.shell__title { white-space: nowrap; }
+.shell--narrow .backing__lead { display: none; }
+.shell--narrow .shell__actions { gap: var(--space-1); }
+.shell--narrow .backing { white-space: nowrap; }

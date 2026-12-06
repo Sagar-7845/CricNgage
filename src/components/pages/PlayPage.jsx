@@ -1,4 +1,6 @@
 import { MomentCard } from '../room/MatchRoom.jsx';
+import { Empty } from '../ui/Empty.jsx';
+import { IconPlay } from '../icons.jsx';
 import { InfoTip } from '../InfoTip.jsx';
 
 /** Play: the contests on offer (Play the over, with Challenge inside it) and the Friendly duel. */
@@ -20,7 +22,7 @@ export function PlayPage({ moments, team, events, onMoment, onDismiss, onSolo })
             <MomentCard key={m.id} moment={m} primary={i === 0} team={team} events={events} onAct={onMoment} onDismiss={onDismiss} />
           ))
         ) : (
-          <p className="muted">No contest yet. They appear during the match.</p>
+          <Empty icon={IconPlay}>No duels yet. They open as the match heats up.</Empty>
         )}
       </section>
 

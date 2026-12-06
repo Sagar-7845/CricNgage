@@ -19,7 +19,7 @@ export function LiveBoard({ info, sb, calls, callProbs, milestones }) {
     return (
       <section className="live" aria-label="Live scoreboard">
         <p className="live__teams">{info.teams.join(' v ')}</p>
-        <p className="live__waiting">Not started yet.</p>
+        <p className="live__waiting">Waiting for the first ball.</p>
       </section>
     );
   }
@@ -114,7 +114,7 @@ export function MomentCard({ moment, primary, team, events, onAct, onDismiss }) 
       <p className="moment__kicker">{copy.kicker}</p>
       <h3 className="moment__title">{copy.title}</h3>
       {primary && copy.lines.map((l) => <p key={l} className="moment__line">{l}</p>)}
-      {primary && overDone && <p className="moment__note">Already bowled. You can still play it.</p>}
+      {primary && overDone && <p className="moment__note">This over has started. Play it anyway?</p>}
       <div className="moment__actions">
         <button type="button" className={`btn ${primary ? 'btn--primary' : 'btn--ghost'} btn--s`} onClick={() => onAct(moment)}>
           {copy.action}

@@ -1,3 +1,4 @@
+import { CountUp } from '../ui/CountUp.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { FEATURES } from '../../points/ledger.js';
 import { rankDeltas, ranksOf } from '../../rooms/rankChange.js';
@@ -45,7 +46,7 @@ export function TopThree({ ranking, me }) {
         <li key={r.id} data-team={teamSlug(r.team ?? '')} className={r.id === me ? 'is-me' : ''}>
           <span className="top3__rank">{r.rank}</span>
           <span className="top3__name">{r.nickname}</span>
-          <span className="top3__pts">{r.total}</span>
+          <span className="top3__pts"><CountUp to={r.total} /></span>
         </li>
       ))}
     </ol>
@@ -70,7 +71,7 @@ export function Standings({ standings, me, final }) {
                 {Object.entries(r.bySource).filter(([, v]) => v > 0).map(([s, v]) => `${SOURCE_LABEL[s] ?? s} ${v}`).join(' · ') || 'No points yet'}
               </span>
             </span>
-            <span className="board-list__pts">{r.total}</span>
+            <span className="board-list__pts"><CountUp to={r.total} /></span>
             <RankArrow delta={deltas[r.id]} />
           </li>
         ))}
@@ -94,7 +95,7 @@ export function CompactBoard({ standings, me }) {
             <span className="compact-board__rank">{r.rank}</span>
             <FanAvatar team={r.team} name={r.nickname} size={28} />
             <span className="compact-board__name">{r.nickname}</span>
-            <span className="compact-board__pts">{r.total}</span>
+            <span className="compact-board__pts"><CountUp to={r.total} /></span>
             <RankArrow delta={deltas[r.id]} />
           </li>
         ))}
@@ -126,14 +127,37 @@ export function LeaderboardTab({ standings, me, matchOver, embedded = false }) {
 }
 
 /** Shown once when the match ends. */
-export function FinalStandings({ open, standings, me, onClose }) {
+export function FinalStandings({ open, standings, me, onClose, info }) {
   const winner = standings.ranking[0];
+  const [state, setState] = useState('idle'); // idle | busy | done | error
+  async function share() {
+    setState('busy');
+    try {
+      const { cardModel, renderShareCard, shareOrDownload } = await import('../../share/shareCard.js');
+      const model = cardModel({ info, standings, me });
+      const blob = await renderShareCard(model);
+      const how = await shareOrDownload(blob, 'cricngage-result.png', `${model.title}: ${model.result}`);
+      setState(how === 'cancelled' ? 'idle' : how);
+    } catch {
+      setState('error');
+    }
+  }
   return (
     <Sheet open={open} title="Final standings" onClose={onClose}>
       {winner && winner.total > 0 && (
         <p className="claim__quote">{winner.id === me ? 'You win the room.' : `${winner.nickname} wins the room.`}</p>
       )}
       <Standings standings={standings} me={me} final />
+      {info && (
+        <div className="share">
+          <button type="button" className="btn btn--primary btn--wide" disabled={state === 'busy'} onClick={share}>
+            {state === 'busy' ? 'Drawing the card…' : 'Share result'}
+          </button>
+          <p className="share__note" role="status">
+            {state === 'shared' ? 'Shared.' : state === 'downloaded' ? 'Saved as an image.' : state === 'error' ? 'Could not make the card. Try again.' : ''}
+          </p>
+        </div>
+      )}
     </Sheet>
   );
 }

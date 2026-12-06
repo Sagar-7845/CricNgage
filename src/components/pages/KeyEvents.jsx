@@ -1,4 +1,6 @@
 import { shortName } from '../../match/cricsheet.js';
+import { Empty } from '../ui/Empty.jsx';
+import { IconTimeline } from '../icons.jsx';
 import { isWicketKind } from '../../match/cricsheet.js';
 import { Player } from '../avatars/PlayerContext.jsx';
 
@@ -26,7 +28,7 @@ export function MatchTimeline({ events, status }) {
       <h2 id="timeline-h" className="group__title">Match timeline</h2>
       <div className="replay__progress" aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
       {items.length === 0 ? (
-        <p className="muted">Wickets and sixes show up here.</p>
+        <Empty icon={IconTimeline}>Wickets and sixes land here.</Empty>
       ) : (
         <ol className="timeline__list">
           {items.map((it) => (

@@ -38,6 +38,16 @@ import { StadiumBackdrop } from './components/stadium/StadiumBackdrop.jsx';
 import { useMatchEffects } from './components/stadium/useMatchEffects.js';
 import { ScoreBug } from './components/pages/ScoreBug.jsx';
 import { useFx } from './fx/fx.js';
+import { pickOverlay } from './overlays/manager.js';
+import { OverlayContext } from './overlays/OverlayContext.jsx';
+import { useBanners } from './overlays/useBanners.js';
+import { Banner } from './components/broadcast/Banner.jsx';
+import { LockStamp } from './components/call/LockStamp.jsx';
+import { SoundToggle } from './components/SoundToggle.jsx';
+import { useCrowd } from './components/stadium/useCrowd.js';
+import { MomentumRibbon } from './components/pages/MomentumRibbon.jsx';
+import { momentum } from './match/momentum.js';
+import { tension } from './match/tension.js';
 import { useBreakpoint } from './layout/useBreakpoint.js';
 import { usePage } from './layout/usePage.js';
 import { useRivalryTheme } from './theme/useRivalryTheme.js';
@@ -512,6 +522,19 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
   useRivalryTheme(feed.info.teams, team);
   const fx = useFx();
   const stage = useMatchEffects(events, { started });
+  const mom = useMemo(() => momentum(events, feed.info, captainModel), [events, feed]);
+  useCrowd(events, tension(sb, mom), { quiet: overDuelOn });
+  const banners = useBanners(events, !fx.effectsOff && screen.name === 'room');
+  const coachWanted = Boolean(demo && tourStep !== null && screen.name === 'room');
+  // One overlay at a time: DRS, death-over sheet, call sheets, broadcast banner, verdict, coach mark.
+  const shown = pickOverlay({
+    drs: Boolean(drs.current),
+    death: deathOpen,
+    call: Boolean(calls.window || milestones.window || captain.window),
+    banner: Boolean(banners.head),
+    verdict: Boolean(verdict),
+    coach: coachWanted,
+  });
   const [readTs, setReadTs] = useState(() => (session ? session.feed.serverNow() : 0));
   const markRead = useCallback((ts) => setReadTs((r) => Math.max(r, ts)), []);
   // The chat marks messages read while it is on screen, so this is zero then.
@@ -531,8 +554,10 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
 
   return (
     <PlayerProvider events={events} info={feed.info}>
+    <OverlayContext.Provider value={{ shown }}>
     <div className={`app${fx.effectsOff ? ' reduce-fx' : ''}`}>
       <StadiumBackdrop effect={stage.effect} lit={stage.lit} dim={Boolean(drs.current)} still={fx.motionOff} />
+      <div id="fx-behind" className="fx-behind" aria-hidden="true" />
       {screen.name !== 'room' && <LiveStrip sb={sb} status={status} />}
       <CallPrompt calls={{ skipped: calls.skipped ?? milestones.skipped ?? captain.skipped ?? drs.skipped }} blocked={overDuelOn} />
 
@@ -555,11 +580,14 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
             { id: 'room', label: 'Room', icon: <IconRoom />, badge: unread, badgeLabel: `${unread} unread` },
           ]}
           headerExtra={
+            <>
+            <SoundToggle />
             <p className="backing" data-team={teamSlug(team)}>
               <span className="team-dot" aria-hidden="true" />
-              <span>You back <strong>{teamCode(team)}</strong></span>
+              <span><span className="backing__lead">You back </span><strong>{teamCode(team)}</strong></span>
               {!session && <button type="button" className="backing__change" onClick={() => chooseTeam(null)}>Change</button>}
             </p>
+            </>
           }
           left={
             bp === 'wide' ? (
@@ -590,6 +618,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
               extraLock={Boolean(drs.current)}
               reviewButton={reviews.fan ? <ReviewTakenButton fan={reviews.fan} /> : null}
               showScore={bp !== 'wide'}
+              ribbon={mom ? <MomentumRibbon m={mom} /> : null}
               moments={visibleMoments}
               onMoment={onMoment}
               onDismiss={(m) => setDismissed((d) => [...d, m.id])}
@@ -721,9 +750,11 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
       <CaptainCallSheet captain={deathOpen ? { ...captain, window: null } : captain} onChoose={chooseCaptain} onLock={lockCaptain} onExpire={lockCaptain} />
       <DrsCallSheet drs={drs} data={reviewData} onChoose={reviews.choose} onExpire={reviews.expire} />
       <ThirdUmpire drs={drs} onReveal={reviews.reveal} onFinish={reviews.finish} />
-      <CallVerdict verdict={verdict} onDismiss={dismissVerdict} team={team} />
+      <CallVerdict verdict={shown === 'verdict' ? verdict : null} onDismiss={dismissVerdict} team={team} />
+      {shown === 'banner' && banners.head && <Banner key={banners.head.key} banner={banners.head} onShown={banners.shown} onDone={banners.done} />}
+      <LockStamp />
 
-      {demo && tourStep !== null && screen.name === 'room' && (
+      {shown === 'coach' && (
         <CoachMark
           step={TOUR[tourStep]}
           index={tourStep}
@@ -745,7 +776,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
           onDismiss={dismissChallenge}
         />
       )}
-      {session && <FinalStandings open={finalOpen} standings={session.standings} me={session.me} onClose={() => setFinalOpen(false)} />}
+      {session && <FinalStandings open={finalOpen} info={feed.info} standings={session.standings} me={session.me} onClose={() => setFinalOpen(false)} />}
 
       <SettingsSheet
         open={settingsOpen}
@@ -754,6 +785,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
         onResetMemory={() => setModel(clearModel())}
       />
     </div>
+    </OverlayContext.Provider>
     </PlayerProvider>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { animate, motion } from 'framer-motion';
 import { FanAvatar } from '../avatars/FanAvatar.jsx';
 import { useFx } from '../../fx/fx.js';
@@ -19,6 +20,14 @@ export function PointsCount({ to, motionOff }) {
   return <span className="celebrate__points">+{n}</span>;
 }
 
+export const FX_MS = 1200;
+
+/** Confetti and flashes go to a layer behind the page content (`#fx-behind`), so they never cover text. */
+function Behind({ children }) {
+  const host = typeof document === 'undefined' ? null : document.getElementById('fx-behind');
+  return host ? createPortal(children, host) : children;
+}
+
 function Confetti({ count }) {
   const pieces = useMemo(
     () => Array.from({ length: count }, (_, i) => ({
@@ -26,7 +35,7 @@ function Confetti({ count }) {
       x: ((i * 37) % 100) + (i % 3) - 1,
       dx: ((i * 53) % 60) - 30,
       rot: ((i * 71) % 720) - 360,
-      delay: (i % 8) * 0.03,
+      delay: (i % 8) * 0.025,
       size: 9 + (i % 4) * 3,
     })),
     [count],
@@ -40,7 +49,7 @@ function Confetti({ count }) {
           style={{ left: `${p.x}%`, width: p.size, height: p.size }}
           initial={{ y: -20, opacity: 1, rotate: 0 }}
           animate={{ y: ['-2vh', '60vh', '78vh'], x: [0, p.dx, p.dx * 1.4], rotate: p.rot, opacity: [1, 1, 0] }}
-          transition={{ duration: count > 30 ? 1.5 : 1.3, delay: p.delay, ease: 'easeIn' }}
+          transition={{ duration: 1, delay: p.delay, ease: 'easeIn' }}
         />
       ))}
     </div>
@@ -73,6 +82,12 @@ function Stumps() {
 export function Celebration({ kind, points = 0, team, seed = '' }) {
   const { motionOff, effectsOff } = useFx();
   const big = kind === 'win' && points > BIG_WIN;
+  // The confetti, flash, dim and stumps last about 1.2 seconds and are then removed from the page.
+  const [fxOn, setFxOn] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setFxOn(false), FX_MS);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     if (effectsOff) return;
@@ -89,11 +104,11 @@ export function Celebration({ kind, points = 0, team, seed = '' }) {
   if (kind === 'win') {
     return (
       <div className={`celebrate celebrate--win${big ? ' celebrate--big' : ''}`} aria-hidden={motionOff ? undefined : true}>
-        {!motionOff && !effectsOff && (
-          <>
-            <motion.span className="celebrate__flash" initial={{ opacity: 0 }} animate={{ opacity: [0, 0.8, 0.1, 0.45, 0] }} transition={{ duration: big ? 1.1 : 0.8 }} />
+        {fxOn && !motionOff && !effectsOff && (
+          <Behind>
+            <motion.span className="celebrate__flash" initial={{ opacity: 0 }} animate={{ opacity: [0, 0.8, 0.1, 0.45, 0] }} transition={{ duration: 0.8 }} />
             <Confetti count={confettiCount(points)} />
-          </>
+          </Behind>
         )}
         <div className="celebrate__badge">
           <FanAvatar team={team} name="You" size={big ? 56 : 44} mood={motionOff || effectsOff ? 'idle' : big ? 'jump' : 'cheer'} motionOff={motionOff || effectsOff} />
@@ -105,9 +120,11 @@ export function Celebration({ kind, points = 0, team, seed = '' }) {
   }
   return (
     <div className="celebrate celebrate--loss">
-      {!motionOff && !effectsOff && (
+      {fxOn && !motionOff && !effectsOff && (
         <>
-          <motion.span className="celebrate__dim" initial={{ opacity: 0 }} animate={{ opacity: [0, 0.55, 0] }} transition={{ duration: 1.1 }} />
+          <Behind>
+            <motion.span className="celebrate__dim" initial={{ opacity: 0 }} animate={{ opacity: [0, 0.55, 0] }} transition={{ duration: 1 }} />
+          </Behind>
           <Stumps />
         </>
       )}
