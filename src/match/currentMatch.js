@@ -2,9 +2,10 @@
 // To follow a live match, return a live MatchFeed (see feed.js) from here instead.
 import matchJson from '../data/ipl-1529276.json';
 import history from '../data/ipl-1529276-head-to-head.json';
+import overHistogram from '../data/ipl-overs.json';
 import { parseCricsheet } from './cricsheet.js';
 import { createReplayFeed } from './feed.js';
 
 export function createCurrentFeed() {
-  return createReplayFeed(parseCricsheet(matchJson), { history });
+  return createReplayFeed(parseCricsheet(matchJson), { history, overHistogram });
 }

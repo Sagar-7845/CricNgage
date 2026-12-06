@@ -29,8 +29,28 @@ function previousBall(events, i) {
   return null;
 }
 
+/** The innings-start event that governs events[i]. */
+function inningsStartFor(events, i) {
+  for (let j = i; j >= 0; j--) if (events[j].type === 'innings-start') return events[j];
+  return null;
+}
+
+/** Legal balls already bowled in the same over before events[i]. */
+function legalBeforeInOver(events, i) {
+  const ball = events[i];
+  let n = 0;
+  for (let j = i - 1; j >= 0; j--) {
+    const e = events[j];
+    if (e.type !== 'ball' || e.innings !== ball.innings || e.over !== ball.over) break;
+    if (e.legal) n += 1;
+  }
+  return n;
+}
+
 /**
  * Why the contest starting at events[i] is notable, or null.
+ * Also records the teams and `ballsRemaining`: how many legal balls of this over are left,
+ * counting from this ball (up to 6), which is how long "Play the over" lasts.
  * `history` is optional prior head-to-head: { dismissals: { "bowler|batter": count } }.
  */
 export function matchupAt(events, i, history = null) {
@@ -58,7 +78,19 @@ export function matchupAt(events, i, history = null) {
   if (inLog + before > 0) reasons.push({ kind: 'nemesis', inMatch: inLog, before });
 
   if (reasons.length === 0) return null;
-  return { bowler: ball.bowler, batter: ball.batter, innings: ball.innings, label: ball.label, seq: ball.seq, reasons };
+  const start = inningsStartFor(events, i);
+  return {
+    bowler: ball.bowler,
+    batter: ball.batter,
+    innings: ball.innings,
+    over: ball.over,
+    label: ball.label,
+    seq: ball.seq,
+    battingTeam: start.battingTeam,
+    bowlingTeam: start.bowlingTeam,
+    ballsRemaining: Math.max(1, Math.min(6, 6 - legalBeforeInOver(events, i))),
+    reasons,
+  };
 }
 
 /** Runs and wickets in the last QUIET_BALLS legal balls of the innings, up to and including events[i]. */

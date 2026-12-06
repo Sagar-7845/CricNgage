@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useState } from 'react';
 import { clearModel, loadModel, saveModel } from './game/memoryStore.js';
+import { addPoints, settleClaim } from './match/challenge.js';
 import { shortName } from './match/cricsheet.js';
 import { createCurrentFeed } from './match/currentMatch.js';
-import { contestFinished, contestSummary, scoreboard } from './match/stats.js';
+import { batterSide, overInnings, roleFor } from './match/over.js';
+import { loadPoints, loadTeam, savePoints, saveTeam } from './match/preferences.js';
+import { scoreboard } from './match/stats.js';
 import { createTriggerState, stepTriggers } from './match/triggers.js';
 import { useMatchFeed } from './hooks/useMatchFeed.js';
 import { DuelScreen } from './components/DuelScreen.jsx';
 import { ResultScreen } from './components/ResultScreen.jsx';
 import { SettingsSheet } from './components/SettingsSheet.jsx';
 import { StartScreen } from './components/StartScreen.jsx';
-import { ContestSetup } from './components/room/ContestSetup.jsx';
 import { LiveStrip } from './components/room/LiveStrip.jsx';
 import { MatchRoom } from './components/room/MatchRoom.jsx';
+import { OverResult } from './components/room/OverResult.jsx';
+import { PlayOverSetup } from './components/room/PlayOverSetup.jsx';
+import { TeamPicker } from './components/room/TeamPicker.jsx';
 import { contestTitle, momentCopy } from './components/room/moments.js';
 
 const VISIBLE_MOMENTS = 3;
@@ -21,6 +26,16 @@ export default function App() {
   const [feed] = useState(createCurrentFeed);
   const { events, status } = useMatchFeed(feed);
   const sb = useMemo(() => scoreboard(events, feed.info), [events, feed]);
+
+  // The team you back decides your role in "Play the over". Remembered.
+  const [team, setTeam] = useState(() => loadTeam(feed.info.teams));
+  const chooseTeam = (t) => {
+    saveTeam(t);
+    setTeam(t);
+  };
+
+  // Challenge points: running tally for you and your opponent, remembered.
+  const [points, setPoints] = useState(() => loadPoints());
 
   // Moments: the trigger engine sees each new event once.
   const [triggers, setTriggers] = useState(() => ({ state: createTriggerState(), moments: [] }));
@@ -38,7 +53,7 @@ export default function App() {
     .slice(-VISIBLE_MOMENTS)
     .reverse();
   const newest = triggers.moments.at(-1);
-  const announce = newest ? `New moment: ${momentCopy(newest).title}` : '';
+  const announce = newest ? `New moment: ${momentCopy(newest, { team }).title}` : '';
 
   const [screen, setScreen] = useState({ name: 'room' });
   // The AI's memory of the player, persisted in localStorage after every ball.
@@ -52,51 +67,74 @@ export default function App() {
 
   const openSettings = () => setSettingsOpen(true);
   const toRoom = () => setScreen({ name: 'room' });
-  const startDuel = (firstBatter, contest = null) => {
+  const startFriendly = (firstBatter) => {
     setDuelId((n) => n + 1);
-    setScreen({ name: 'duel', firstBatter, contest });
+    setScreen({ name: 'duel', firstBatter });
   };
 
   function onMoment(m) {
-    if (m.type === 'matchup') setScreen({ name: 'contest', moment: m });
+    if (m.type === 'matchup') setScreen({ name: 'setup', moment: m });
     else setScreen({ name: 'solo' });
   }
 
-  function startContest(moment, playerSide) {
+  /** Start the over duel: your role follows your team; the duel lasts the balls left in the real over. */
+  function startOver(moment, challenge) {
+    const role = roleFor(team, moment);
     const batter = shortName(moment.batter);
     const bowler = shortName(moment.bowler);
-    startDuel(playerSide === 'batter' ? 'player' : 'ai', {
-      moment,
-      playerSide,
-      framing: {
-        title: contestTitle(moment),
-        youName: playerSide === 'batter' ? batter : bowler,
-        aiName: playerSide === 'batter' ? bowler : batter,
+    setDuelId((n) => n + 1);
+    setScreen({
+      name: 'duel',
+      firstBatter: batterSide(role),
+      over: {
+        moment,
+        role,
+        challenge,
+        framing: {
+          title: contestTitle(moment),
+          youName: role === 'batter' ? batter : bowler,
+          aiName: role === 'batter' ? bowler : batter,
+        },
       },
     });
   }
 
-  // The real contest, recomputed as the replay moves on.
-  const contestMoment = screen.contest?.moment ?? screen.moment ?? null;
-  const realContest = useMemo(() => {
-    if (!contestMoment) return null;
-    return {
-      real: contestSummary(events, contestMoment.bowler, contestMoment.batter),
-      finished: contestFinished(events, contestMoment.batter, contestMoment.innings),
-    };
-  }, [events, contestMoment]);
+  /** The duel is over: settle any agreed claim and award its points once. */
+  function finishOver({ match }) {
+    const { moment, role, challenge } = screen.over;
+    let claimResult = null;
+    if (challenge) {
+      claimResult = settleClaim({
+        hist: feed.overHistogram,
+        kind: challenge.kind,
+        n: challenge.final,
+        balls: challenge.balls,
+        runs: overInnings(match).runs,
+      });
+      const next = addPoints(points, claimResult.winner, claimResult.points);
+      setPoints(next);
+      savePoints(next);
+    }
+    setScreen({ name: 'over-result', match, moment, role, challenge, claimResult });
+  }
+
+  const needTeam = screen.name === 'room' && team === null;
 
   return (
     <div className="app">
       {screen.name !== 'room' && <LiveStrip sb={sb} status={status} />}
 
-      {screen.name === 'room' && (
+      {needTeam && <TeamPicker info={feed.info} onPick={chooseTeam} />}
+
+      {screen.name === 'room' && !needTeam && (
         <MatchRoom
           feed={feed}
           info={feed.info}
           sb={sb}
           events={events}
           status={status}
+          team={team}
+          onChangeTeam={() => chooseTeam(null)}
           moments={visibleMoments}
           onMoment={onMoment}
           onDismiss={(m) => setDismissed((d) => [...d, m.id])}
@@ -107,15 +145,17 @@ export default function App() {
       )}
 
       {screen.name === 'solo' && (
-        <StartScreen model={model} onOpenSettings={openSettings} onBack={toRoom} onStart={(firstBatter) => startDuel(firstBatter)} />
+        <StartScreen model={model} onOpenSettings={openSettings} onBack={toRoom} onStart={startFriendly} />
       )}
 
-      {screen.name === 'contest' && (
-        <ContestSetup
+      {screen.name === 'setup' && (
+        <PlayOverSetup
           moment={screen.moment}
-          real={realContest.real}
+          team={team ?? feed.info.teams[0]}
+          events={events}
+          hist={feed.overHistogram}
           onBack={toRoom}
-          onStart={(side) => startContest(screen.moment, side)}
+          onStart={({ challenge }) => startOver(screen.moment, challenge)}
         />
       )}
 
@@ -123,10 +163,30 @@ export default function App() {
         <DuelScreen
           key={duelId}
           firstBatter={screen.firstBatter}
-          framing={screen.contest?.framing ?? null}
+          framing={screen.over?.framing ?? null}
+          format={screen.over ? 'over' : 'duel'}
+          balls={screen.over?.moment.ballsRemaining}
           model={model}
           onModelChange={setModel}
-          onComplete={({ match, reads }) => setScreen({ name: 'result', match, reads, contest: screen.contest })}
+          onComplete={({ match, reads }) =>
+            screen.over ? finishOver({ match }) : setScreen({ name: 'result', match, reads })
+          }
+        />
+      )}
+
+      {screen.name === 'over-result' && (
+        <OverResult
+          duelMatch={screen.match}
+          moment={screen.moment}
+          role={screen.role}
+          events={events}
+          feed={feed}
+          status={status}
+          challenge={screen.challenge}
+          claimResult={screen.claimResult}
+          points={points}
+          onAgain={() => setScreen({ name: 'setup', moment: screen.moment })}
+          onBack={toRoom}
         />
       )}
 
@@ -134,8 +194,7 @@ export default function App() {
         <ResultScreen
           match={screen.match}
           reads={screen.reads}
-          contest={screen.contest ? { playerSide: screen.contest.playerSide, ...realContest } : null}
-          onRematch={() => (screen.contest ? setScreen({ name: 'contest', moment: screen.contest.moment }) : setScreen({ name: 'solo' }))}
+          onRematch={() => setScreen({ name: 'solo' })}
           onBack={toRoom}
           onOpenSettings={openSettings}
         />

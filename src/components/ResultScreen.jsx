@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { readAccuracy } from '../game/ai.js';
 import { OverStrip } from './OverStrip.jsx';
-import { ContestComparison } from './room/ContestComparison.jsx';
 import { FlapBoard } from './SplitFlap.jsx';
 
 function headline(result) {
@@ -25,7 +24,7 @@ function readVerdict(rate, total) {
 }
 
 /** Final result, both innings and the AI's read accuracy. */
-export function ResultScreen({ match, reads, onRematch, onOpenSettings, onBack, contest = null }) {
+export function ResultScreen({ match, reads, onRematch, onOpenSettings, onBack }) {
   const headingRef = useRef(null);
   useEffect(() => {
     headingRef.current?.focus();
@@ -60,8 +59,6 @@ export function ResultScreen({ match, reads, onRematch, onOpenSettings, onBack, 
           </div>
         ))}
       </section>
-
-      {contest && <ContestComparison match={match} {...contest} />}
 
       <section className="panel read" aria-labelledby="read-h">
         <h2 id="read-h" className="panel__title">How well the AI read you</h2>

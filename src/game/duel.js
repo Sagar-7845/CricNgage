@@ -25,16 +25,31 @@ export function resolveBall(batterPick, bowlerPick) {
   return { batterPick, bowlerPick, out, runs: out ? 0 : batterPick };
 }
 
-function newInnings(batter) {
-  return { batter, bowler: otherSide(batter), balls: [], runs: 0, out: false };
+function newInnings(batter, maxBalls = BALLS_PER_INNINGS) {
+  return { batter, bowler: otherSide(batter), balls: [], runs: 0, out: false, maxBalls };
 }
 
-/** @param {Side} firstBatter */
-export function createMatch(firstBatter) {
+/**
+ * Start a match.
+ *  - format 'duel' (default): two innings of six balls, then the roles swap and the second
+ *    batter chases (the Friendly duel).
+ *  - format 'over': a single innings of `balls` balls (1 to 6), no swap and no chase. It ends
+ *    on a wicket or when the balls run out, and the match completes with `result: null`: the
+ *    verdict is settled against a real over elsewhere (match/over.js).
+ *
+ * @param {Side} firstBatter
+ * @param {{ format?: 'duel' | 'over', balls?: number }} [options]
+ */
+export function createMatch(firstBatter, { format = 'duel', balls = BALLS_PER_INNINGS } = {}) {
   if (firstBatter !== 'player' && firstBatter !== 'ai') {
     throw new Error(`firstBatter must be 'player' or 'ai', got ${firstBatter}`);
   }
-  return { innings: [newInnings(firstBatter)], current: 0, status: 'in-progress', result: null };
+  if (format !== 'duel' && format !== 'over') throw new Error(`Unknown format ${format}`);
+  if (!Number.isInteger(balls) || balls < 1 || balls > BALLS_PER_INNINGS) {
+    throw new RangeError(`balls must be 1 to ${BALLS_PER_INNINGS}, got ${balls}`);
+  }
+  const maxBalls = format === 'over' ? balls : BALLS_PER_INNINGS;
+  return { format, innings: [newInnings(firstBatter, maxBalls)], current: 0, status: 'in-progress', result: null };
 }
 
 export function currentInnings(match) {
@@ -47,13 +62,13 @@ export function getTarget(match) {
 }
 
 export function ballsLeft(innings) {
-  return BALLS_PER_INNINGS - innings.balls.length;
+  return (innings.maxBalls ?? BALLS_PER_INNINGS) - innings.balls.length;
 }
 
 export function isInningsComplete(innings, target = null) {
   return (
     innings.out ||
-    innings.balls.length >= BALLS_PER_INNINGS ||
+    innings.balls.length >= (innings.maxBalls ?? BALLS_PER_INNINGS) ||
     (target !== null && innings.runs >= target)
   );
 }
@@ -93,7 +108,9 @@ export function playBall(match, { batterPick, bowlerPick }) {
 
   let next = { ...match, innings: allInnings };
   if (inningsEnded) {
-    if (match.current === 0) {
+    if (match.format === 'over') {
+      next = { ...next, status: 'complete' };
+    } else if (match.current === 0) {
       next = { ...next, innings: [...allInnings, newInnings(updated.bowler)], current: 1 };
     } else {
       next = { ...next, status: 'complete', result: computeResult(allInnings[0], allInnings[1]) };

@@ -59,3 +59,13 @@
   --ease-flip-out: cubic-bezier(0, 0.55, 0.45, 1);
   --focus-ring: 0 0 0 3px var(--c-pitch), 0 0 0 6px var(--c-ball);
 }
+
+/*
+ * Supporters' team accents: small neutral touches only (a dot or thin bar beside a team name).
+ * No logos. Teams without a token fall back to chalk grey.
+ */
+:root {
+  --c-team-default: var(--c-chalk);
+  --c-team-csk: #E8B923;
+  --c-team-mi: #3C7DC4;
+}

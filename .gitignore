@@ -25,3 +25,6 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Never commit data archives (e.g. the Cricsheet downloads)
+*.zip

@@ -8,9 +8,10 @@ import { createModel, decide, learn, noteAiPick } from './ai.js';
 
 export const COUNTDOWN_SECONDS = 3;
 
-export function createDuel({ firstBatter, model = createModel() }) {
+/** `format` and `balls` are passed to createMatch ('over' plays a single innings of 1 to 6 balls). */
+export function createDuel({ firstBatter, model = createModel(), format, balls }) {
   return {
-    match: createMatch(firstBatter),
+    match: createMatch(firstBatter, { format, balls }),
     model,
     phase: 'ready',
     count: COUNTDOWN_SECONDS,

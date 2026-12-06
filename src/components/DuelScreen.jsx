@@ -33,9 +33,11 @@ function announce(ball, match) {
 /**
  * `framing` (optional) turns the duel into a real contest:
  * { title: 'Bumrah vs Samson', youName, aiName }
+ * `format` 'over' with `balls` plays a single real-over innings (see match/over.js).
  */
-export function DuelScreen({ firstBatter, model, onModelChange, onComplete, framing = null }) {
-  const [state, dispatch] = useReducer(duelReducer, { firstBatter, model }, createDuel);
+export function DuelScreen({ firstBatter, model, onModelChange, onComplete, framing = null, format = 'duel', balls }) {
+  const [state, dispatch] = useReducer(duelReducer, { firstBatter, model, format, balls }, createDuel);
+  const overMode = state.match.format === 'over';
   const { match, phase, count, playerPick, lastBall } = state;
   const actionRef = useRef(null);
   const headingRef = useRef(null);
@@ -96,7 +98,7 @@ export function DuelScreen({ firstBatter, model, onModelChange, onComplete, fram
 
   let actionLabel = phase === 'ready' ? (playerBats ? 'Take guard' : 'Run in to bowl') : 'Next ball';
   if (inningsBreak) actionLabel = playerBats ? 'Start the chase' : `Defend ${match.innings[0].runs}`;
-  if (complete) actionLabel = 'See the result';
+  if (complete) actionLabel = overMode ? 'See the verdict' : 'See the result';
 
   return (
     <main className="screen duel">
@@ -106,7 +108,7 @@ export function DuelScreen({ firstBatter, model, onModelChange, onComplete, fram
 
       <header className="duel__head">
         <h1 className="duel__title" ref={headingRef} tabIndex={-1}>
-          <span className="tape-tag">{framing ? framing.title : 'Matchup Duel'}</span>
+          <span className="tape-tag">{framing ? framing.title : 'Friendly duel'}</span>
           <span className="duel__role">
             {framing ? `You are ${framing.youName} · ` : ''}you {playerBats ? 'bat' : 'bowl'}
             {match.current === 1 && !complete && ` · target ${getTarget(match)}`}
@@ -117,9 +119,9 @@ export function DuelScreen({ firstBatter, model, onModelChange, onComplete, fram
         </button>
       </header>
 
-      <Scoreboard innings={viewInnings} inningsIndex={viewIndex} target={viewTarget} />
+      <Scoreboard innings={viewInnings} inningsIndex={viewIndex} target={viewTarget} overMode={overMode} />
 
-      <OverStrip balls={viewInnings.balls} />
+      <OverStrip balls={viewInnings.balls} size={viewInnings.maxBalls} />
 
       <section className={`stage${outcome ? ` stage--${outcome.tone}` : ''}`} aria-label="This ball">
         <div className="stage__pick">

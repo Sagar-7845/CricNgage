@@ -7,7 +7,11 @@ export function contestTitle(m) {
   return `${shortName(m.bowler)} vs ${shortName(m.batter)}`;
 }
 
-export function momentCopy(m) {
+/**
+ * @param m a moment from match/triggers.js
+ * @param {{ team?: string | null }} [ctx] `team` is the team the user supports
+ */
+export function momentCopy(m, { team = null } = {}) {
   if (m.type === 'matchup') {
     const bowler = shortName(m.bowler);
     const batter = shortName(m.batter);
@@ -20,20 +24,29 @@ export function momentCopy(m) {
       if (r.inMatch > 0) parts.push(`already got ${batter} ${times(r.inMatch)} in this match`);
       return `${parts.join(', and ')}.`;
     });
-    return { kicker: `Matchup moment · ${m.label}`, title: `${contestTitle(m)} is on.`, lines, action: 'Play it' };
+    if (team) {
+      const bowling = team === m.bowlingTeam;
+      const balls = `${m.ballsRemaining} ball${m.ballsRemaining === 1 ? '' : 's'}`;
+      lines.push(
+        bowling
+          ? `${team} are bowling: you bowl as ${bowler} for the last ${balls} of the over.`
+          : `${team} are batting: you bat as ${batter} for the next ${balls} of the over.`,
+      );
+    }
+    return { kicker: `Matchup moment · ${m.label}`, title: `${contestTitle(m)} is on.`, lines, action: 'Play the over' };
   }
   if (m.type === 'quiet') {
     return {
       kicker: `Quiet spell · ${m.label}`,
       title: `${m.runs} run${m.runs === 1 ? '' : 's'} off the last ${m.balls} balls.`,
       lines: ['Nothing happening out there. Fancy a quick duel while you wait?'],
-      action: 'Start a duel',
+      action: 'Friendly duel',
     };
   }
   return {
     kicker: 'Innings break',
     title: `${m.battingTeam} made ${m.runs}/${m.wickets}.`,
     lines: [`Target ${m.target}. The chase starts after the break: time for a duel.`],
-    action: 'Duel in the break',
+    action: 'Friendly duel',
   };
 }

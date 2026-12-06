@@ -6,8 +6,8 @@ function describe(ball) {
 }
 
 /** Ball-by-ball strip of a six-ball over. */
-export function OverStrip({ balls, label = 'This over', compact = false }) {
-  const slots = Array.from({ length: BALLS_PER_INNINGS }, (_, i) => balls[i] ?? null);
+export function OverStrip({ balls, label = 'This over', compact = false, size = BALLS_PER_INNINGS }) {
+  const slots = Array.from({ length: size }, (_, i) => balls[i] ?? null);
   return (
     <div className={`over${compact ? ' over--compact' : ''}`}>
       <span className="over__label">{label}</span>

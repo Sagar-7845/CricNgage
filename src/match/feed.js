@@ -9,6 +9,7 @@
 //                               status: { playing, speed, position, total, finished }
 //   subscribe(listener)       call listener() after every change; returns unsubscribe()
 //   history                   optional head-to-head data for the trigger engine
+//   overHistogram             optional data/ipl-overs.json shape, used to price Challenge claims
 //
 // Replay feeds also have play(), pause(), setSpeed(speed) and dispose().
 // A live feed would append events as they arrive and leave those controls out.
@@ -22,7 +23,7 @@ export const REPLAY_SPEEDS = [1, 10, 30];
  * BALL_SECONDS_AT_1X / speed seconds; innings and match markers arrive straight after the
  * ball before them. `timers` is injectable for tests.
  */
-export function createReplayFeed(parsed, { history = null, timers = globalThis } = {}) {
+export function createReplayFeed(parsed, { history = null, overHistogram = null, timers = globalThis } = {}) {
   const source = parsed.events;
   let log = [];
   let playing = false;
@@ -69,6 +70,7 @@ export function createReplayFeed(parsed, { history = null, timers = globalThis }
     kind: 'replay',
     info: parsed.info,
     history,
+    overHistogram,
     getSnapshot: () => snapshot,
     subscribe(listener) {
       listeners.add(listener);

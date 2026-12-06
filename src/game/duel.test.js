@@ -122,3 +122,38 @@ describe('toss', () => {
     expect(firstBatterFrom('ai', 'bowl')).toBe('player');
   });
 });
+
+describe("the 'over' format", () => {
+  it('is a single innings of the given length with no swap or chase', () => {
+    let m = createMatch('player', { format: 'over', balls: 3 });
+    expect(m.innings).toHaveLength(1);
+    expect(m.innings[0].maxBalls).toBe(3);
+    m = playBall(m, { batterPick: 4, bowlerPick: 1 }).match;
+    m = playBall(m, { batterPick: 2, bowlerPick: 5 }).match;
+    expect(m.status).toBe('in-progress');
+    expect(ballsLeft(m.innings[0])).toBe(1);
+    const { match, inningsEnded } = playBall(m, { batterPick: 6, bowlerPick: 1 });
+    expect(inningsEnded).toBe(true);
+    expect(match).toMatchObject({ status: 'complete', result: null, current: 0 });
+    expect(match.innings).toHaveLength(1);
+    expect(match.innings[0].runs).toBe(12);
+  });
+
+  it('ends on a wicket', () => {
+    let m = createMatch('ai', { format: 'over', balls: 5 });
+    m = playBall(m, { batterPick: 3, bowlerPick: 1 }).match;
+    const { match } = playBall(m, { batterPick: 2, bowlerPick: 2 });
+    expect(match.status).toBe('complete');
+    expect(match.innings[0]).toMatchObject({ runs: 3, out: true });
+    expect(() => playBall(match, { batterPick: 1, bowlerPick: 2 })).toThrow();
+  });
+
+  it('validates its options and leaves the default duel unchanged', () => {
+    expect(() => createMatch('player', { format: 'over', balls: 0 })).toThrow(RangeError);
+    expect(() => createMatch('player', { format: 'over', balls: 7 })).toThrow(RangeError);
+    expect(() => createMatch('player', { format: 'nope' })).toThrow();
+    const duel = createMatch('player');
+    expect(duel).toMatchObject({ format: 'duel' });
+    expect(duel.innings[0].maxBalls).toBe(6);
+  });
+});

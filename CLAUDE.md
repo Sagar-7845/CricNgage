@@ -5,11 +5,12 @@ A companion web app for friends watching a live cricket match together. It is bu
 ## Status
 
 - **Phase 1 (done): Matchup Duel.** A solo six-ball hand cricket duel against an AI opponent that learns your picks.
+- **Phase 3a.1 (done): Play the over.** Matchup moments launch a one-over duel whose role follows the team you back; optional Challenge claims priced from real over data. The two-innings duel is now the Friendly duel.
 - **Phase 3a (done): Match Room.** Replays a real IPL match (Cricsheet) as a live feed, with a live scoreboard, replay controls, a ball-by-ball ticker, and moments (matchup, quiet spell, innings break) that launch duels.
 - **Phase 1.6 (done): unexploitable AI batting.** Safe/exploit blended batting, an adaptation predictor and a three-in-a-row limit.
 - **Phase 1.5 (done): ensemble AI.** Six predictors weighted by recent accuracy, separate bat and bowl memories persisted in localStorage, an "AI brain" panel and a memory reset in Settings.
 - Later phases (not started) will add multiplayer and more watch-along features. Do not build them unless asked.
-- The app opens on the Match Room. The solo duel is reached from there (Solo duel panel, quiet and innings-break moments).
+- The app opens on the Match Room (after you pick the team you back). The Friendly duel (two innings vs the AI) is reached from the Friendly duel panel and from quiet-spell and innings-break moments; matchup moments launch Play the over.
 
 ## Commands
 
@@ -40,7 +41,9 @@ src/
     currentMatch.js        which feed the app follows: swap in a live MatchFeed here
     stats.js               scoreboard, player figures, contest summaries from the log
     triggers.js            matchup / quiet / innings-break moments, incremental engine
-    compare.js             framed duel vs the real contest
+    over.js                Play the over: role from your team, real-over window, settlement
+    challenge.js           claims, points from real over data, negotiation, AI responder
+    preferences.js         remembered team + challenge points (localStorage), team codes
   data/                    Cricsheet match file + derived head-to-head (see data/README.md)
   hooks/useMatchFeed.js    subscribe React to a MatchFeed
   components/              UI only. Components read game state and dispatch actions; they hold no rules.
@@ -72,7 +75,11 @@ src/
   - matchup: at the first ball of a bowler-batter spell, if the leading wicket-taker so far (at least 1 wicket) bowls to the top scorer so far (at least 15 runs), or the bowler has dismissed that batter before (earlier in the log, or in prior IPL matches from the head-to-head file). Once per pairing per innings.
   - quiet: last 12 legal balls under 10 runs and no wicket; at most once per 12 legal balls.
   - innings break: end of the first innings.
-- **Contest duels**: a matchup moment opens a framed Matchup Duel (bat as the batter or bowl as the bowler). The result screen compares the batter's duel innings with the real contest, live while the replay runs.
+- **Play the over** (matchup moments): on first visit the user picks which of the two teams they back (remembered; changeable). Their role follows reality: team bowling means they bowl as the real bowler, team batting means they bat as the real batter. The duel (`createMatch` format `'over'`) is a single innings of `moment.ballsRemaining` balls (1 to 6, what is left of the real over), no swap and no chase; the AI plays the other side.
+  - Benchmark: the real batter's runs off bat against that bowler in the rest of that over. Bowler wins with a wicket or by conceding fewer runs; batter wins by scoring more without getting out; equal is Level.
+  - If the user finishes first, the screen says "Waiting for the real over" with the live balls ticking in (and the replay controls), then reveals the verdict side by side.
+- **Challenge** (optional, before the first ball): the opener (the user, in their real role) makes a claim with a stepper: batter "I'll score at least N this over" (target), bowler "You won't score N or more" (limit). The other player (AI in solo, a friend passing the phone) accepts or makes ONE counter, which the opener accepts or declines. The agreed claim decides the winner; the real over is shown alongside. Winner earns `10 / share` points, share being the proportion of real overs (`data/ipl-overs.json`, last k legal balls of full IPL overs) that reached N (target) or stayed below N (limit); shown on the claim card before accepting. The AI accepts if the claimant's share is 60% or less, otherwise counters with a harder claim aiming near a 45% share. Points are remembered.
+- **Team colours**: tokens `--c-team-*` in `theme.css`, used only as small dots and thin edges beside a team name. No logos. Teams without a token fall back to chalk grey.
 - The replay keeps running while you are in a duel; a live strip shows the score on other screens.
 
 ## The AI opponent (ensemble)

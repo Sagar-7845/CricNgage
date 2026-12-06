@@ -42,7 +42,7 @@ export function StartScreen({ onStart, model, onOpenSettings, onBack }) {
         <h1 className="start__title" ref={headingRef} tabIndex={-1}>
           Cric<span>Ngage</span>
         </h1>
-        <p className="start__kicker">Matchup Duel</p>
+        <p className="start__kicker">Friendly duel</p>
       </header>
 
       <section className="panel rules" aria-labelledby="rules-h">

@@ -1,28 +1,15 @@
 import { useEffect, useRef } from 'react';
 import { shortName } from '../../match/cricsheet.js';
-import { REPLAY_SPEEDS } from '../../match/feed.js';
-import { ballOutcome, overs } from '../../match/stats.js';
+import { realOver } from '../../match/over.js';
+import { teamCode, teamSlug } from '../../match/preferences.js';
+import { overs } from '../../match/stats.js';
 import { FlapBoard } from '../SplitFlap.jsx';
 import { momentCopy } from './moments.js';
-
-const TICKER_BALLS = 8;
+import { ReplayControls, Ticker } from './ReplayParts.jsx';
 
 function formatDate(iso) {
   if (!iso) return '';
   return new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-}
-
-function outcomeWord(ball) {
-  const o = ballOutcome(ball);
-  if (o === 'W') {
-    const w = ball.wickets[0];
-    return `OUT, ${shortName(w.playerOut)} ${w.kind}`;
-  }
-  if (o === '4' && ball.runs.batter === 4) return 'FOUR';
-  if (o === '6' && ball.runs.batter === 6) return 'SIX';
-  if (o === '0') return 'no run';
-  if (/^\d+$/.test(o)) return `${o} run${o === '1' ? '' : 's'}`;
-  return o.replace('wd', ' wide').replace('nb', ' no-ball').replace('lb', ' leg bye').replace(/(\d)b$/, '$1 bye');
 }
 
 function LiveBoard({ info, sb }) {
@@ -40,7 +27,10 @@ function LiveBoard({ info, sb }) {
   return (
     <section className="live" aria-label="Live scoreboard">
       <div className="live__head">
-        <span className="live__team">{sb.battingTeam}</span>
+        <span className="live__team" data-team={teamSlug(sb.battingTeam)}>
+          <span className="team-dot" aria-hidden="true" />
+          {sb.battingTeam}
+        </span>
         <span className="live__innings">{sb.innings === 1 ? '1st innings' : 'Chase'}</span>
       </div>
       <div className="live__score">
@@ -96,79 +86,15 @@ function LiveBoard({ info, sb }) {
   );
 }
 
-function ReplayControls({ feed, status }) {
-  const pct = (status.position / status.total) * 100;
-  return (
-    <section className="replay" aria-label="Replay controls">
-      <div className="replay__row">
-        {status.finished ? (
-          <span className="replay__done">Replay finished</span>
-        ) : (
-          <button
-            type="button"
-            className="btn btn--primary replay__play"
-            onClick={() => (status.playing ? feed.pause() : feed.play())}
-          >
-            {status.playing ? 'Pause' : status.position === 0 ? 'Play' : 'Resume'}
-          </button>
-        )}
-        <div className="replay__speeds" role="group" aria-label="Replay speed">
-          {REPLAY_SPEEDS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              className="replay__speed"
-              aria-pressed={status.speed === s}
-              onClick={() => feed.setSpeed(s)}
-            >
-              {s}x
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="replay__progress" aria-hidden="true">
-        <span style={{ width: `${pct}%` }} />
-      </div>
-    </section>
-  );
-}
-
-function Ticker({ events }) {
-  const balls = [];
-  for (let i = events.length - 1; i >= 0 && balls.length < TICKER_BALLS; i--) {
-    if (events[i].type === 'ball') balls.push(events[i]);
-  }
-  if (balls.length === 0) return null;
-  const last = balls[0];
-  return (
-    <section className="ticker" aria-label="Ball by ball">
-      <p className="ticker__line">
-        <span className="ticker__label">{last.label}</span> {shortName(last.bowler)} to {shortName(last.batter)},{' '}
-        <strong>{outcomeWord(last)}</strong>
-      </p>
-      <ol className="ticker__balls">
-        {balls.map((b) => {
-          const o = ballOutcome(b);
-          const tone = o === 'W' ? 'out' : b.runs.batter === 6 ? 'six' : b.runs.batter === 4 ? 'four' : 'runs';
-          return (
-            <li key={b.seq} className={`ticker__ball ticker__ball--${tone}`}>
-              <span className="ticker__over">{b.label}</span>
-              <span className="ticker__out">{o}</span>
-            </li>
-          );
-        })}
-      </ol>
-    </section>
-  );
-}
-
-function MomentCard({ moment, primary, onAct, onDismiss }) {
-  const copy = momentCopy(moment);
+function MomentCard({ moment, primary, team, events, onAct, onDismiss }) {
+  const copy = momentCopy(moment, { team });
+  const overDone = moment.type === 'matchup' && realOver(events, moment).finished;
   return (
     <article className={`moment moment--${moment.type}${primary ? ' moment--primary' : ''}`}>
       <p className="moment__kicker">{copy.kicker}</p>
       <h3 className="moment__title">{copy.title}</h3>
       {primary && copy.lines.map((l) => <p key={l} className="moment__line">{l}</p>)}
+      {primary && overDone && <p className="moment__note">That over has already been bowled. You can still play it against the real result.</p>}
       <div className="moment__actions">
         <button type="button" className={`btn ${primary ? 'btn--primary' : 'btn--ghost'} btn--s`} onClick={() => onAct(moment)}>
           {copy.action}
@@ -182,7 +108,7 @@ function MomentCard({ moment, primary, onAct, onDismiss }) {
 }
 
 /** Home screen: live scoreboard, replay controls, ticker, moments and the solo duel. */
-export function MatchRoom({ feed, info, sb, events, status, moments, onMoment, onDismiss, onSolo, onOpenSettings, announce }) {
+export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, moments, onMoment, onDismiss, onSolo, onOpenSettings, announce }) {
   const headingRef = useRef(null);
   useEffect(() => {
     headingRef.current?.focus();
@@ -198,6 +124,12 @@ export function MatchRoom({ feed, info, sb, events, status, moments, onMoment, o
           Settings
         </button>
       </header>
+
+      <p className="backing" data-team={teamSlug(team)}>
+        <span className="team-dot" aria-hidden="true" />
+        <span>You back <strong>{teamCode(team)}</strong></span>
+        <button type="button" className="backing__change" onClick={onChangeTeam}>Change</button>
+      </p>
 
       <div className="replay-banner">
         <span className="replay-banner__tag">Replay of a real match</span>
@@ -220,17 +152,17 @@ export function MatchRoom({ feed, info, sb, events, status, moments, onMoment, o
           </p>
         ) : (
           moments.map((m, i) => (
-            <MomentCard key={m.id} moment={m} primary={i === 0} onAct={onMoment} onDismiss={onDismiss} />
+            <MomentCard key={m.id} moment={m} primary={i === 0} team={team} events={events} onAct={onMoment} onDismiss={onDismiss} />
           ))
         )}
 
         <div className="solo">
           <div>
-            <h3 className="solo__title">Solo duel</h3>
-            <p className="solo__text">Six balls, one wicket, against the AI. Any time.</p>
+            <h3 className="solo__title">Friendly duel</h3>
+            <p className="solo__text">Two innings of six balls against the AI. Any time.</p>
           </div>
           <button type="button" className="btn btn--ghost btn--s" onClick={onSolo}>
-            Play solo
+            Play
           </button>
         </div>
       </section>
