@@ -18,7 +18,7 @@ function outcomeWord(ball) {
 }
 
 /** Play or pause the replay, and its speed. */
-export function ReplayControls({ feed, status }) {
+export function ReplayControls({ feed, status, speedLocked = false }) {
   const pct = (status.position / status.total) * 100;
   return (
     <section className="replay" aria-label="Replay controls">
@@ -41,6 +41,7 @@ export function ReplayControls({ feed, status }) {
               type="button"
               className="replay__speed"
               aria-pressed={status.speed === s}
+              disabled={speedLocked && s !== 1}
               onClick={() => feed.setSpeed(s)}
             >
               {s}x

@@ -2177,3 +2177,170 @@ button {
 .waiting .ticker__balls {
   grid-template-columns: repeat(8, 1fr);
 }
+
+/* ---- Phase 3b: Next Over Call ---- */
+.call__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.call__total {
+  margin: 0;
+  color: var(--c-chalk);
+  font-size: 14px;
+}
+.call__total strong {
+  color: var(--c-ball);
+  font-family: var(--font-display);
+  font-size: 26px;
+}
+.call__window {
+  display: grid;
+  gap: var(--space-3);
+}
+.call__timer {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+.call__secs {
+  font-family: var(--font-display);
+  font-size: 56px;
+  line-height: 1;
+  color: var(--c-ball);
+}
+.call__secs-label {
+  color: var(--c-chalk);
+  font-size: 14px;
+}
+.call__bar {
+  height: 6px;
+  background: var(--c-line);
+}
+.call__bar span {
+  display: block;
+  height: 100%;
+  background: var(--c-ball);
+  transition: width 250ms linear;
+}
+.call-q {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.call-q legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--c-chalk);
+}
+.call-q__options {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: var(--space-2);
+}
+.call-opt {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  justify-items: center;
+  min-height: var(--tap-min);
+  padding: var(--space-2);
+  background: var(--c-surface-raised);
+  color: var(--c-cream);
+  border: 1px solid var(--c-line);
+  cursor: pointer;
+  font: inherit;
+  text-align: center;
+}
+.call-opt__label {
+  font-family: var(--font-display);
+  font-size: 18px;
+  text-transform: uppercase;
+}
+.call-opt__odds,
+.call-opt__pts {
+  font-size: 12px;
+  color: var(--c-chalk);
+}
+.call-opt[aria-pressed='true'] {
+  background: var(--c-ball);
+  border-color: var(--c-ball);
+  color: var(--c-ball-ink);
+}
+.call-opt[aria-pressed='true'] .call-opt__odds,
+.call-opt[aria-pressed='true'] .call-opt__pts {
+  color: var(--c-ball-ink);
+}
+.call__count {
+  margin: 0;
+  color: var(--c-chalk);
+  font-size: 14px;
+}
+.call__locked {
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-3);
+  border-left: 4px solid var(--c-ball);
+}
+.call__verdict {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--c-line);
+}
+.call__verdict-head {
+  margin: 0 0 var(--space-2);
+  font-weight: 700;
+}
+.call__verdict ul,
+.call__history ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.call__verdict .is-right {
+  color: var(--c-ball);
+}
+.call__verdict .is-wrong {
+  color: var(--c-leather);
+}
+.call__history {
+  margin-top: var(--space-3);
+}
+.call__history summary {
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--c-chalk);
+}
+.call__history li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: 14px;
+}
+.call-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  max-width: var(--content-max);
+  margin: var(--space-2) auto;
+  width: calc(100% - 2 * var(--space-4));
+  padding: var(--space-2) var(--space-3);
+  border-left: 4px solid var(--c-ball);
+  background: var(--c-surface);
+  font-size: 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .call__bar span {
+    transition: none;
+  }
+}

@@ -3,9 +3,10 @@
 import matchJson from '../data/ipl-1529276.json';
 import history from '../data/ipl-1529276-head-to-head.json';
 import overHistogram from '../data/ipl-overs.json';
+import overOutcomes from '../data/ipl-next-over.json';
 import { parseCricsheet } from './cricsheet.js';
 import { createReplayFeed } from './feed.js';
 
 export function createCurrentFeed() {
-  return createReplayFeed(parseCricsheet(matchJson), { history, overHistogram });
+  return createReplayFeed(parseCricsheet(matchJson), { history, overHistogram, overOutcomes });
 }

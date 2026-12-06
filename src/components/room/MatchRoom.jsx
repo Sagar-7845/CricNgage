@@ -5,6 +5,7 @@ import { teamCode, teamSlug } from '../../match/preferences.js';
 import { overs } from '../../match/stats.js';
 import { FlapBoard } from '../SplitFlap.jsx';
 import { momentCopy } from './moments.js';
+import { NextOverCall } from './NextOverCall.jsx';
 import { ReplayControls, Ticker } from './ReplayParts.jsx';
 
 function formatDate(iso) {
@@ -108,7 +109,7 @@ function MomentCard({ moment, primary, team, events, onAct, onDismiss }) {
 }
 
 /** Home screen: live scoreboard, replay controls, ticker, moments and the solo duel. */
-export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, moments, onMoment, onDismiss, onSolo, onOpenSettings, announce }) {
+export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, moments, onMoment, onDismiss, onSolo, onOpenSettings, announce, calls, callProbs, onChooseCall, onExpireCall }) {
   const headingRef = useRef(null);
   useEffect(() => {
     headingRef.current?.focus();
@@ -141,8 +142,10 @@ export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, 
       </div>
 
       <LiveBoard info={info} sb={sb} />
-      <ReplayControls feed={feed} status={status} />
+      <ReplayControls feed={feed} status={status} speedLocked={Boolean(calls?.window)} />
       <Ticker events={events} />
+
+      {callProbs && <NextOverCall calls={calls} probs={callProbs} onChoose={onChooseCall} onExpire={onExpireCall} />}
 
       <section className="game-area" aria-labelledby="moments-h">
         <h2 id="moments-h" className="panel__title">Moments</h2>
