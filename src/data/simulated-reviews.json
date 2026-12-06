@@ -1,0 +1,9 @@
+{
+  "note": "Simulated reviews for the Demo Tour only. The shipped match has no DRS reviews. Each entry sits on a real ball (by its position `seq` in the event log) and always agrees with what really happened on that ball: it never changes the log. In `outcome`, 'stands' means the on-field call was kept and 'overturned' means it was changed. Kinds: a = real caught-behind wicket, on-field not out, bowling side's review overturned to out; b = real wicket, on-field out, batter's review fails (decision stands); c = real dot ball, on-field out, batter's review overturned to not out; d = real dot ball, on-field not out, bowling side's review fails (decision stands).",
+  "reviews": [
+    { "id": "sim-1", "kind": "c", "seq": 20, "innings": 1, "label": "2.5", "batter": "RD Gaikwad", "bowler": "AM Ghazanfar", "reviewedBy": "Chennai Super Kings", "onField": "out", "outcome": "overturned" },
+    { "id": "sim-2", "kind": "d", "seq": 63, "innings": 1, "label": "9.4", "batter": "D Brevis", "bowler": "MJ Santner", "reviewedBy": "Mumbai Indians", "onField": "not-out", "outcome": "stands" },
+    { "id": "sim-3", "kind": "b", "seq": 107, "innings": 1, "label": "16.5", "batter": "Kartik Sharma", "bowler": "JJ Bumrah", "reviewedBy": "Chennai Super Kings", "onField": "out", "outcome": "stands" },
+    { "id": "sim-4", "kind": "a", "seq": 136, "innings": 2, "label": "0.6", "batter": "DV Malewar", "bowler": "AJ Hosein", "reviewedBy": "Chennai Super Kings", "onField": "not-out", "outcome": "overturned", "keeper": "SV Samson" }
+  ]
+}

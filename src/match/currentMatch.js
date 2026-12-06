@@ -6,9 +6,15 @@ import overHistogram from '../data/ipl-overs.json';
 import overOutcomes from '../data/ipl-next-over.json';
 import milestoneData from '../data/ipl-milestones.json';
 import tossData from '../data/ipl-toss.json';
+import captainModel from '../data/captain-model.json';
+import reviewData from '../data/ipl-reviews.json';
+import simulatedReviews from '../data/simulated-reviews.json';
 import { parseCricsheet } from './cricsheet.js';
 import { createReplayFeed } from './feed.js';
 import { createSyncedFeed } from './syncFeed.js';
+
+/** Phase 5b data: the Captain's Call model, DRS Call pricing and the Demo Tour's simulated review overlay. */
+export { captainModel, reviewData, simulatedReviews };
 
 /** The Demo Tour's feed: the same match and engine, plus jumping (seek) and a 60x speed. */
 export function createDemoFeed() {

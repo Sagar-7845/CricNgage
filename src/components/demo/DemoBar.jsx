@@ -6,7 +6,7 @@ import { useState } from 'react';
  *  stages   [{ id, label, position }]      current   the stage id to highlight
  *  markers  [{ type, position, text }]      position  events shown so far, of `total`
  */
-export function DemoBar({ stages, current, onStage, markers, total, position, onSeek, readout, tourOn, onTour, onRestart, onExit }) {
+export function DemoBar({ stages, current, onStage, markers, total, position, onSeek, readout, tourOn, onTour, onRestart, onExit, simulated, onSimulated }) {
   const [draft, setDraft] = useState(null);
   const value = draft ?? position;
   const commit = () => {
@@ -26,6 +26,13 @@ export function DemoBar({ stages, current, onStage, markers, total, position, on
           <button type="button" className="btn btn--ghost btn--s" onClick={onRestart}>Restart</button>
           <button type="button" className="btn btn--ghost btn--s" onClick={onExit}>Exit</button>
         </div>
+      </div>
+
+      <div className="demo__sim">
+        <button type="button" className="btn btn--ghost btn--s" aria-pressed={simulated} onClick={onSimulated}>
+          Simulated reviews: {simulated ? 'On' : 'Off'}
+        </button>
+        <span className="rules__note">This match has no DRS reviews, so 4 simulated ones are added. They never change the real ball-by-ball log.</span>
       </div>
 
       <nav aria-label="Match stages">

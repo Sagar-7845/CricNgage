@@ -15,7 +15,7 @@ const CARD_FRESH_MS = 15000;
 export function useRoom({ code, identity, team }) {
   const db = getRoomsDb();
   const me = identity.id;
-  const [room, setRoom] = useState({ status: 'connecting', meta: null, members: {}, presence: {}, scores: {}, chat: {}, calls: {}, challenges: {}, error: null });
+  const [room, setRoom] = useState({ status: 'connecting', meta: null, members: {}, presence: {}, scores: {}, chat: {}, calls: {}, reviews: {}, taps: {}, challenges: {}, error: null });
   const offset = useRef(0);
   const lastSent = useRef(0);
   const lastReplay = useRef(null);
@@ -42,6 +42,8 @@ export function useRoom({ code, identity, team }) {
         scores: patch('scores'),
         chat: patch('chat'),
         calls: patch('calls'),
+        reviews: patch('reviews'),
+        taps: patch('taps'),
         challenges: patch('challenges'),
         error: (err) => setRoom((r) => ({ ...r, status: 'error', error: err?.message ?? 'Could not reach the room.' })),
       }),
@@ -162,6 +164,16 @@ export function useRoom({ code, identity, team }) {
     createdAt: room.meta?.createdAt ?? null,
     leave,
     calls: room.calls,
+    reviews: room.reviews,
+    taps: room.taps,
+    /** DRS Call (host only starts a review; everyone commits and reveals their own call). */
+    reviewApi: {
+      start: (id, meta) => api.startReview(db, code, id, meta).catch(() => {}),
+      commit: (id, hash) => api.commitReviewCall(db, code, id, me, hash).catch(() => {}),
+      clear: (id) => api.clearReviewCall(db, code, id, me).catch(() => {}),
+      reveal: (id, reveal) => api.revealReviewCall(db, code, id, me, reveal),
+      tap: (ballKey) => api.tapReview(db, code, ballKey, me).catch(() => {}),
+    },
     challenges: room.challenges,
     writeCalls: (overId, calls) => api.writeCalls(db, code, overId, me, calls).catch(() => {}),
     challengeApi: {

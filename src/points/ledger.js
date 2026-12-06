@@ -9,7 +9,7 @@
 //   reason    short text for the person ("Over 7 calls")
 // Points only: nothing here is money, a prize or a redeemable reward.
 
-/** Every feature that can earn points. New features (DRS Call, Captain's Call) are added here. */
+/** Every feature that can earn points. New features are added here. */
 export const FEATURES = [
   { id: 'toss', label: 'Toss Call' },
   { id: 'star', label: 'Star Picks' },
@@ -17,8 +17,8 @@ export const FEATURES = [
   { id: 'milestone', label: 'Milestone Call' },
   { id: 'over', label: 'Play the over' },
   { id: 'challenge', label: 'Challenge' },
-  { id: 'drs', label: 'DRS Call', planned: true },
-  { id: 'captain', label: "Captain's Call", planned: true },
+  { id: 'drs', label: 'DRS Call', onlyWhenEarned: true },
+  { id: 'captain', label: "Captain's Call", onlyWhenEarned: true },
 ];
 export const FEATURE_IDS = FEATURES.map((f) => f.id);
 export const featureLabel = (id) => FEATURES.find((f) => f.id === id)?.label ?? id;
@@ -58,10 +58,10 @@ const sum = (list) => list.reduce((a, e) => a + e.points, 0);
 /** A player's total: the sum of their entries. */
 export const totalFor = (entries, playerId) => sum(entries.filter((e) => e.playerId === playerId));
 
-/** A player's points per feature, in the order of FEATURES (planned features only when they have points). */
+/** A player's points per feature, in the order of FEATURES (DRS Call and Captain's Call only when they have points: not everyone gets them). */
 export function breakdownFor(entries, playerId) {
   const mine = entries.filter((e) => e.playerId === playerId);
-  return FEATURES.map((f) => ({ feature: f.id, label: f.label, points: sum(mine.filter((e) => e.feature === f.id)), planned: Boolean(f.planned) })).filter((r) => !r.planned || r.points > 0);
+  return FEATURES.map((f) => ({ feature: f.id, label: f.label, points: sum(mine.filter((e) => e.feature === f.id)), optional: Boolean(f.onlyWhenEarned) })).filter((r) => !r.optional || r.points > 0);
 }
 
 /**

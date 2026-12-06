@@ -44,7 +44,7 @@ function afterEvent(source, type, innings) {
  * `history` is the head-to-head data the moments use (feed.history).
  * @returns {Array<{ type: 'wicket'|'review'|'matchup', position: number, label: string, text: string }>}
  */
-export function markers(source, history = null) {
+export function markers(source, history = null, reviews = []) {
   const out = [];
   let state = createTriggerState();
   for (let i = 0; i < source.length; i++) {
@@ -52,19 +52,21 @@ export function markers(source, history = null) {
     if (e.type !== 'ball') continue;
     const position = snap(source, i + 1);
     if (e.wickets.some((w) => isWicketKind(w.kind))) out.push({ type: 'wicket', position, label: e.label, text: `Wicket at ${e.label}` });
-    if (e.review) out.push({ type: 'review', position, label: e.label, text: `Review at ${e.label}` });
     const r = stepTriggers(state, source.slice(0, i + 1), history);
     state = r.state;
     for (const m of r.fired) if (m.type === 'matchup') out.push({ type: 'matchup', position, label: e.label, text: `Matchup at ${e.label}`, moment: m });
   }
+  // Reviews come from the real feed, or the Demo Tour's simulated overlay when it is on.
+  for (const r of reviews) out.push({ type: 'review', position: snap(source, r.seq + 1), label: r.label, text: `${r.simulated ? 'Simulated review' : 'Review'} at ${r.label}` });
   return out.sort((a, b) => a.position - b.position);
 }
 
 const firstMarker = (ms, type) => ms.find((m) => m.type === type) ?? null;
 
 /**
- * The review stage: the first DRS review in the match. This match file has none, so it stops at
- * the first wicket, the kind of moment a review would be asked for.
+ * The review stage: the first review, which is the first simulated review while the overlay is on
+ * (this match has no real ones). With no review at all it stops at the first wicket, the kind of
+ * moment a review would be asked for.
  */
 export function reviewAnchor(ms) {
   return (firstMarker(ms, 'review') ?? firstMarker(ms, 'wicket'))?.position ?? 0;
@@ -84,8 +86,8 @@ export const STAGES = [
   { id: 'prematch', label: 'Pre-match', anchor: () => 0, features: ['toss', 'star'] },
   { id: 'powerplay', label: 'Powerplay', anchor: ({ source }) => overEnd(source, 1, 0), features: ['call'] },
   { id: 'middle', label: 'Middle overs', anchor: ({ source }) => overEnd(source, 1, 5), features: ['milestone', 'over', 'challenge'] },
-  { id: 'death', label: 'Death overs', anchor: ({ source }) => overEnd(source, 1, 14), features: ['call'] },
-  { id: 'review', label: 'Review moment', anchor: ({ ms }) => reviewAnchor(ms), features: [] }, // DRS Call slots in here
+  { id: 'death', label: 'Death overs', anchor: ({ source }) => overEnd(source, 1, 14), features: ['captain', 'call'] }, // Captain's Call opens first for the bowling side's fans
+  { id: 'review', label: 'Review moment', anchor: ({ ms }) => reviewAnchor(ms), features: ['drs'] },
   { id: 'break', label: 'Innings break', anchor: ({ source }) => afterEvent(source, 'innings-end', 1), features: [] },
   { id: 'result', label: 'Result', anchor: ({ source }) => source.length, features: [] },
 ];

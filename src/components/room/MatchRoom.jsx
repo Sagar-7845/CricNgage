@@ -116,7 +116,7 @@ function MomentCard({ moment, primary, team, events, onAct, onDismiss }) {
 }
 
 /** Home screen: live scoreboard, replay controls, ticker, moments and the solo duel. */
-export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, moments, onMoment, onDismiss, onSolo, onOpenSettings, announce, calls, callProbs, roomPanel = null, roomsPanel = null, showCallsLog = true, prematch = null, tossLine = null, starStrip = null, milestones = null, pointsPanel = null, demoBar = null, onHome = null }) {
+export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, moments, onMoment, onDismiss, onSolo, onOpenSettings, announce, calls, callProbs, roomPanel = null, roomsPanel = null, showCallsLog = true, prematch = null, tossLine = null, starStrip = null, milestones = null, pointsPanel = null, demoBar = null, onHome = null, reviewButton = null, extraLock = false }) {
   const headingRef = useRef(null);
   useEffect(() => {
     headingRef.current?.focus();
@@ -164,7 +164,8 @@ export function MatchRoom({ feed, info, sb, events, status, team, onChangeTeam, 
           <LiveBoard info={info} sb={sb} calls={calls} callProbs={callProbs} milestones={milestones} />
           {tossLine}
           {starStrip}
-          <ReplayControls feed={feed} status={status} speedLocked={Boolean(calls?.window || milestones?.window)} />
+          <ReplayControls feed={feed} status={status} speedLocked={Boolean(calls?.window || milestones?.window || extraLock)} />
+          {reviewButton}
           <Ticker events={events} />
         </>
       )}

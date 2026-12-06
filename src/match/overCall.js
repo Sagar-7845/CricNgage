@@ -210,7 +210,7 @@ function settlePending(state, events, probs, only) {
  *   `blocked`: a duel is in progress, so no window opens (a prompt shows instead)
  *   `now`: when the over ended (a room passes the shared replay time so every phone agrees)
  *   `fresh` false: that moment is already past (someone joining late), so no window opens
- *   `opensBefore(n)`: does Next Over Call open before over n (from 1)? Phase scheduling passes phases.js here
+ *   `opensBefore(n, innings)`: does Next Over Call open before over n (from 1) of that innings? Phase scheduling passes phases.js here
  */
 export function stepCalls(state, { events, probs, now, maxOvers, blocked, fresh = true, opensBefore = () => true }) {
   let s = state;
@@ -231,7 +231,7 @@ export function stepCalls(state, { events, probs, now, maxOvers, blocked, fresh 
         const next = events[i + 1];
         const innEnds = next && (next.type === 'innings-end' || next.type === 'match-end');
         if (!innEnds && e.over + 1 < maxOvers) {
-          const opens = opensBefore(e.over + 2); // the over about to start, numbered from 1
+          const opens = opensBefore(e.over + 2, e.innings); // the over about to start, numbered from 1
           s = lock(s); // any earlier unlocked window ends here
           s = !fresh || !opens
             ? s

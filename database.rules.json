@@ -5,22 +5,72 @@
     "rooms": {
       "$code": {
         ".read": true,
-        ".write": true,
+
+        "meta": { ".write": true },
+        "replay": { ".write": true },
+        "presence": { ".write": true },
+        "calls": { ".write": true },
+        "challenges": { ".write": true },
+
+        "members": {
+          ".write": true,
+          "$id": {
+            ".validate": "newData.hasChildren(['nickname', 'team']) && newData.child('nickname').isString() && newData.child('nickname').val().length <= 20"
+          }
+        },
+
+        "scores": {
+          ".write": true,
+          "$id": {
+            "$award": {
+              ".validate": "newData.hasChildren(['points', 'source']) && newData.child('points').isNumber() && newData.child('points').val() >= 0"
+            }
+          }
+        },
+
         "chat": {
+          ".write": true,
           ".indexOn": ["ts"],
           "$message": {
             ".validate": "newData.hasChildren(['kind', 'text', 'ts']) && newData.child('kind').isString() && newData.child('text').isString() && newData.child('text').val().length <= 300 && newData.child('ts').isNumber()"
           }
         },
-        "members": {
-          "$id": {
-            ".validate": "newData.hasChildren(['nickname', 'team']) && newData.child('nickname').isString() && newData.child('nickname').val().length <= 20"
+
+        "taps": {
+          "$ball": {
+            "$pid": {
+              ".write": true,
+              ".validate": "newData.isNumber() && newData.val() == now"
+            }
           }
         },
-        "scores": {
-          "$id": {
-            "$award": {
-              ".validate": "newData.hasChildren(['points', 'source']) && newData.child('points').isNumber() && newData.child('points').val() >= 0"
+
+        "reviews": {
+          "$rid": {
+            ".validate": "$rid.matches(/^[a-z]-[0-9]+-[0-9]+$/)",
+            ".write": "!data.exists() && newData.hasChild('startedAt') && !newData.hasChild('calls') && !newData.hasChild('reveals')",
+
+            "startedAt": {
+              ".validate": "newData.isNumber() && newData.val() == now"
+            },
+
+            "lockAt": {
+              ".write": "!data.exists() && data.parent().child('startedAt').exists() && newData.val() == data.parent().child('startedAt').val() + 20000",
+              ".validate": "newData.isNumber()"
+            },
+
+            "calls": {
+              "$pid": {
+                ".write": "root.child('rooms').child($code).child('reviews').child($rid).child('startedAt').exists() && now <= root.child('rooms').child($code).child('reviews').child($rid).child('startedAt').val() + 20000",
+                ".validate": "newData.hasChildren(['hash', 'at']) && newData.child('hash').isString() && newData.child('at').val() == now"
+              }
+            },
+
+            "reveals": {
+              "$pid": {
+                ".write": "!data.exists() && root.child('rooms').child($code).child('reviews').child($rid).child('startedAt').exists() && now >= root.child('rooms').child($code).child('reviews').child($rid).child('startedAt').val() + 20000",
+                ".validate": "newData.hasChildren(['choice', 'salt']) && newData.child('salt').isString() && (newData.child('choice').val() == 'stands' || newData.child('choice').val() == 'overturned')"
+              }
             }
           }
         }

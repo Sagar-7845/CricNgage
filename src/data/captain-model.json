@@ -1,0 +1,1662 @@
+{
+ "note": "Model trained on past IPL matches",
+ "matches": 1243,
+ "winProbability": {
+  "features": [
+   "runs_needed",
+   "balls_left",
+   "wickets_in_hand",
+   "required_rate"
+  ],
+  "mean": [
+   96.444996,
+   63.337309,
+   7.52408,
+   10.926745
+  ],
+  "scale": [
+   51.62262,
+   33.094524,
+   2.141553,
+   13.152608
+  ],
+  "coef": [
+   -1.116975,
+   -0.121633,
+   1.177876,
+   -4.300917
+  ],
+  "intercept": -0.317621,
+  "heldOutAccuracy": 0.763
+ },
+ "league": {
+  "deathRunsPerOver": 9.88,
+  "shrinkBalls": 48
+ },
+ "bowlers": {
+  "A Ashish Reddy": {
+   "exp": 9.91,
+   "deathOvers": 16.8
+  },
+  "A Chandila": {
+   "exp": 9.45,
+   "deathOvers": 1.0
+  },
+  "A Choudhary": {
+   "exp": 9.92,
+   "deathOvers": 4.0
+  },
+  "A Flintoff": {
+   "exp": 11.42,
+   "deathOvers": 4.0
+  },
+  "A Kamboj": {
+   "exp": 10.63,
+   "deathOvers": 21.8
+  },
+  "A Kumble": {
+   "exp": 8.12,
+   "deathOvers": 27.8
+  },
+  "A Mishra": {
+   "exp": 9.51,
+   "deathOvers": 86.8
+  },
+  "A Mithun": {
+   "exp": 11.1,
+   "deathOvers": 13.0
+  },
+  "A Nehra": {
+   "exp": 8.94,
+   "deathOvers": 87.8
+  },
+  "A Nortje": {
+   "exp": 10.12,
+   "deathOvers": 73.3
+  },
+  "A Singh": {
+   "exp": 9.96,
+   "deathOvers": 26.8
+  },
+  "A Symonds": {
+   "exp": 10.26,
+   "deathOvers": 13.8
+  },
+  "A Zampa": {
+   "exp": 10.73,
+   "deathOvers": 14.8
+  },
+  "AA Chavan": {
+   "exp": 10.75,
+   "deathOvers": 2.3
+  },
+  "AA Jhunjhunwala": {
+   "exp": 9.92,
+   "deathOvers": 0.2
+  },
+  "AB Agarkar": {
+   "exp": 10.04,
+   "deathOvers": 30.3
+  },
+  "AB Dinda": {
+   "exp": 10.96,
+   "deathOvers": 68.7
+  },
+  "AB McDonald": {
+   "exp": 10.0,
+   "deathOvers": 5.0
+  },
+  "AC Thomas": {
+   "exp": 10.27,
+   "deathOvers": 18.5
+  },
+  "AD Mascarenhas": {
+   "exp": 9.81,
+   "deathOvers": 4.3
+  },
+  "AD Mathews": {
+   "exp": 8.93,
+   "deathOvers": 25.8
+  },
+  "AD Russell": {
+   "exp": 10.68,
+   "deathOvers": 97.7
+  },
+  "AF Milne": {
+   "exp": 9.93,
+   "deathOvers": 10.8
+  },
+  "AG Murtaza": {
+   "exp": 10.75,
+   "deathOvers": 4.0
+  },
+  "AJ Hosein": {
+   "exp": 9.63,
+   "deathOvers": 1.7
+  },
+  "AJ Tye": {
+   "exp": 9.47,
+   "deathOvers": 48.0
+  },
+  "AK Markram": {
+   "exp": 10.73,
+   "deathOvers": 2.2
+  },
+  "AL Menaria": {
+   "exp": 11.21,
+   "deathOvers": 3.3
+  },
+  "AM Ghazanfar": {
+   "exp": 11.06,
+   "deathOvers": 5.8
+  },
+  "AM Nayar": {
+   "exp": 9.78,
+   "deathOvers": 1.0
+  },
+  "AM Salvi": {
+   "exp": 9.62,
+   "deathOvers": 5.0
+  },
+  "AN Ahmed": {
+   "exp": 10.93,
+   "deathOvers": 15.3
+  },
+  "AP Dole": {
+   "exp": 10.1,
+   "deathOvers": 2.0
+  },
+  "AR Patel": {
+   "exp": 8.69,
+   "deathOvers": 63.7
+  },
+  "AS Joseph": {
+   "exp": 9.62,
+   "deathOvers": 21.3
+  },
+  "AS Rajpoot": {
+   "exp": 11.16,
+   "deathOvers": 17.0
+  },
+  "AS Roy": {
+   "exp": 9.69,
+   "deathOvers": 5.8
+  },
+  "AU Rashid": {
+   "exp": 9.89,
+   "deathOvers": 1.0
+  },
+  "Abhishek Sharma": {
+   "exp": 11.75,
+   "deathOvers": 3.8
+  },
+  "Akash Deep": {
+   "exp": 12.79,
+   "deathOvers": 7.3
+  },
+  "Akash Madhwal": {
+   "exp": 10.89,
+   "deathOvers": 22.7
+  },
+  "Akash Singh": {
+   "exp": 10.6,
+   "deathOvers": 2.0
+  },
+  "Anand Rajan": {
+   "exp": 10.65,
+   "deathOvers": 6.8
+  },
+  "Ankit Sharma": {
+   "exp": 10.52,
+   "deathOvers": 4.2
+  },
+  "Ankit Soni": {
+   "exp": 10.17,
+   "deathOvers": 0.2
+  },
+  "Anureet Singh": {
+   "exp": 10.75,
+   "deathOvers": 21.7
+  },
+  "Arjun Tendulkar": {
+   "exp": 10.99,
+   "deathOvers": 2.8
+  },
+  "Arshad Khan": {
+   "exp": 12.0,
+   "deathOvers": 15.7
+  },
+  "Arshdeep Singh": {
+   "exp": 9.9,
+   "deathOvers": 112.7
+  },
+  "Ashok Sharma": {
+   "exp": 10.75,
+   "deathOvers": 8.0
+  },
+  "Ashwani Kumar": {
+   "exp": 12.2,
+   "deathOvers": 7.5
+  },
+  "Auqib Nabi": {
+   "exp": 9.88,
+   "deathOvers": 0.0
+  },
+  "Avesh Khan": {
+   "exp": 9.71,
+   "deathOvers": 108.7
+  },
+  "Azhar Mahmood": {
+   "exp": 9.72,
+   "deathOvers": 34.5
+  },
+  "Azmatullah Omarzai": {
+   "exp": 10.27,
+   "deathOvers": 11.0
+  },
+  "B Akhil": {
+   "exp": 10.47,
+   "deathOvers": 8.3
+  },
+  "B Kumar": {
+   "exp": 9.32,
+   "deathOvers": 267.5
+  },
+  "B Laughlin": {
+   "exp": 11.04,
+   "deathOvers": 11.8
+  },
+  "B Lee": {
+   "exp": 8.94,
+   "deathOvers": 51.8
+  },
+  "B Stanlake": {
+   "exp": 10.0,
+   "deathOvers": 1.0
+  },
+  "BA Bhatt": {
+   "exp": 9.57,
+   "deathOvers": 10.5
+  },
+  "BA Stokes": {
+   "exp": 9.69,
+   "deathOvers": 34.0
+  },
+  "BAW Mendis": {
+   "exp": 9.24,
+   "deathOvers": 9.0
+  },
+  "BB Sran": {
+   "exp": 9.74,
+   "deathOvers": 14.5
+  },
+  "BCJ Cutting": {
+   "exp": 10.89,
+   "deathOvers": 12.7
+  },
+  "BE Hendricks": {
+   "exp": 9.24,
+   "deathOvers": 9.0
+  },
+  "BJ Hodge": {
+   "exp": 9.28,
+   "deathOvers": 3.0
+  },
+  "BW Hilfenhaus": {
+   "exp": 10.84,
+   "deathOvers": 16.0
+  },
+  "Basil Thampi": {
+   "exp": 11.08,
+   "deathOvers": 28.8
+  },
+  "Bipul Sharma": {
+   "exp": 11.93,
+   "deathOvers": 5.7
+  },
+  "Brijesh Sharma": {
+   "exp": 10.34,
+   "deathOvers": 15.5
+  },
+  "C Bosch": {
+   "exp": 10.02,
+   "deathOvers": 8.2
+  },
+  "C Green": {
+   "exp": 11.24,
+   "deathOvers": 18.2
+  },
+  "C Sakariya": {
+   "exp": 10.83,
+   "deathOvers": 21.0
+  },
+  "C de Grandhomme": {
+   "exp": 10.46,
+   "deathOvers": 2.3
+  },
+  "CH Gayle": {
+   "exp": 9.12,
+   "deathOvers": 25.3
+  },
+  "CH Morris": {
+   "exp": 8.75,
+   "deathOvers": 107.7
+  },
+  "CJ Anderson": {
+   "exp": 12.27,
+   "deathOvers": 14.7
+  },
+  "CJ Jordan": {
+   "exp": 11.19,
+   "deathOvers": 46.3
+  },
+  "CK Langeveldt": {
+   "exp": 8.82,
+   "deathOvers": 8.0
+  },
+  "CR Brathwaite": {
+   "exp": 9.98,
+   "deathOvers": 9.3
+  },
+  "CR Woakes": {
+   "exp": 10.54,
+   "deathOvers": 26.3
+  },
+  "CRD Fernando": {
+   "exp": 9.41,
+   "deathOvers": 14.0
+  },
+  "CV Varun": {
+   "exp": 8.86,
+   "deathOvers": 54.7
+  },
+  "D Pretorius": {
+   "exp": 11.25,
+   "deathOvers": 12.0
+  },
+  "D Wiese": {
+   "exp": 10.04,
+   "deathOvers": 10.3
+  },
+  "DE Bollinger": {
+   "exp": 7.89,
+   "deathOvers": 39.0
+  },
+  "DG Nalkande": {
+   "exp": 9.91,
+   "deathOvers": 3.0
+  },
+  "DJ Bravo": {
+   "exp": 9.38,
+   "deathOvers": 230.8
+  },
+  "DJ Hooda": {
+   "exp": 11.48,
+   "deathOvers": 7.2
+  },
+  "DJ Hussey": {
+   "exp": 11.47,
+   "deathOvers": 8.8
+  },
+  "DJ Muthuswami": {
+   "exp": 8.89,
+   "deathOvers": 1.0
+  },
+  "DJ Willey": {
+   "exp": 10.15,
+   "deathOvers": 6.0
+  },
+  "DJG Sammy": {
+   "exp": 11.51,
+   "deathOvers": 8.3
+  },
+  "DL Chahar": {
+   "exp": 9.99,
+   "deathOvers": 34.2
+  },
+  "DL Vettori": {
+   "exp": 8.45,
+   "deathOvers": 27.5
+  },
+  "DNT Zoysa": {
+   "exp": 10.19,
+   "deathOvers": 3.0
+  },
+  "DP Nannes": {
+   "exp": 8.98,
+   "deathOvers": 34.7
+  },
+  "DP Vijaykumar": {
+   "exp": 10.63,
+   "deathOvers": 4.3
+  },
+  "DR Sams": {
+   "exp": 12.11,
+   "deathOvers": 11.0
+  },
+  "DR Smith": {
+   "exp": 11.8,
+   "deathOvers": 11.8
+  },
+  "DS Kulkarni": {
+   "exp": 10.23,
+   "deathOvers": 57.3
+  },
+  "DS Rathi": {
+   "exp": 10.27,
+   "deathOvers": 14.0
+  },
+  "DT Christian": {
+   "exp": 10.24,
+   "deathOvers": 35.2
+  },
+  "DW Steyn": {
+   "exp": 8.41,
+   "deathOvers": 105.7
+  },
+  "E Malinga": {
+   "exp": 9.97,
+   "deathOvers": 26.0
+  },
+  "FA Allen": {
+   "exp": 9.88,
+   "deathOvers": 0.0
+  },
+  "FH Edwards": {
+   "exp": 9.86,
+   "deathOvers": 8.3
+  },
+  "Fazalhaq Farooqi": {
+   "exp": 12.37,
+   "deathOvers": 8.3
+  },
+  "G Coetzee": {
+   "exp": 10.41,
+   "deathOvers": 16.5
+  },
+  "GB Hogg": {
+   "exp": 8.49,
+   "deathOvers": 15.3
+  },
+  "GC Viljoen": {
+   "exp": 11.34,
+   "deathOvers": 7.0
+  },
+  "GD McGrath": {
+   "exp": 9.38,
+   "deathOvers": 13.0
+  },
+  "GHS Garton": {
+   "exp": 8.73,
+   "deathOvers": 3.0
+  },
+  "GJ Maxwell": {
+   "exp": 9.44,
+   "deathOvers": 10.3
+  },
+  "Gagandeep Singh": {
+   "exp": 11.92,
+   "deathOvers": 4.0
+  },
+  "Gurjapneet Singh": {
+   "exp": 9.96,
+   "deathOvers": 7.2
+  },
+  "Gurkeerat Singh": {
+   "exp": 9.88,
+   "deathOvers": 0.0
+  },
+  "HF Gurney": {
+   "exp": 11.12,
+   "deathOvers": 9.0
+  },
+  "HH Pandya": {
+   "exp": 11.72,
+   "deathOvers": 53.3
+  },
+  "HR Shokeen": {
+   "exp": 11.45,
+   "deathOvers": 1.0
+  },
+  "HV Patel": {
+   "exp": 10.05,
+   "deathOvers": 142.7
+  },
+  "Harbhajan Singh": {
+   "exp": 8.54,
+   "deathOvers": 45.5
+  },
+  "Harmeet Singh": {
+   "exp": 8.58,
+   "deathOvers": 21.5
+  },
+  "Harpreet Brar": {
+   "exp": 10.31,
+   "deathOvers": 9.2
+  },
+  "Harsh Dubey": {
+   "exp": 9.31,
+   "deathOvers": 5.0
+  },
+  "Harshit Rana": {
+   "exp": 9.75,
+   "deathOvers": 26.2
+  },
+  "I Sharma": {
+   "exp": 10.83,
+   "deathOvers": 77.7
+  },
+  "I Udana": {
+   "exp": 9.5,
+   "deathOvers": 10.0
+  },
+  "IC Pandey": {
+   "exp": 10.29,
+   "deathOvers": 6.0
+  },
+  "IK Pathan": {
+   "exp": 9.24,
+   "deathOvers": 81.5
+  },
+  "IS Sodhi": {
+   "exp": 9.5,
+   "deathOvers": 1.2
+  },
+  "Imran Tahir": {
+   "exp": 9.2,
+   "deathOvers": 53.5
+  },
+  "Iqbal Abdulla": {
+   "exp": 9.02,
+   "deathOvers": 19.8
+  },
+  "J Botha": {
+   "exp": 8.38,
+   "deathOvers": 17.7
+  },
+  "J Little": {
+   "exp": 9.88,
+   "deathOvers": 9.0
+  },
+  "J Overton": {
+   "exp": 10.0,
+   "deathOvers": 11.0
+  },
+  "J Suchith": {
+   "exp": 10.6,
+   "deathOvers": 2.0
+  },
+  "J Syed Mohammad": {
+   "exp": 10.19,
+   "deathOvers": 3.0
+  },
+  "J Theron": {
+   "exp": 8.96,
+   "deathOvers": 17.0
+  },
+  "J Yadav": {
+   "exp": 9.19,
+   "deathOvers": 3.0
+  },
+  "JA Duffy": {
+   "exp": 11.4,
+   "deathOvers": 2.0
+  },
+  "JA Morkel": {
+   "exp": 9.43,
+   "deathOvers": 54.2
+  },
+  "JA Richardson": {
+   "exp": 10.73,
+   "deathOvers": 3.0
+  },
+  "JC Archer": {
+   "exp": 9.86,
+   "deathOvers": 93.0
+  },
+  "JD Ryder": {
+   "exp": 10.87,
+   "deathOvers": 4.3
+  },
+  "JD Unadkat": {
+   "exp": 10.88,
+   "deathOvers": 110.8
+  },
+  "JDP Oram": {
+   "exp": 8.73,
+   "deathOvers": 12.5
+  },
+  "JDS Neesham": {
+   "exp": 11.9,
+   "deathOvers": 2.0
+  },
+  "JE Taylor": {
+   "exp": 10.06,
+   "deathOvers": 8.5
+  },
+  "JEC Franklin": {
+   "exp": 10.09,
+   "deathOvers": 4.0
+  },
+  "JH Kallis": {
+   "exp": 10.04,
+   "deathOvers": 60.0
+  },
+  "JJ Bumrah": {
+   "exp": 8.25,
+   "deathOvers": 237.2
+  },
+  "JJ van der Wath": {
+   "exp": 10.25,
+   "deathOvers": 4.0
+  },
+  "JL Pattinson": {
+   "exp": 9.59,
+   "deathOvers": 6.5
+  },
+  "JO Holder": {
+   "exp": 9.6,
+   "deathOvers": 55.7
+  },
+  "JP Behrendorff": {
+   "exp": 11.39,
+   "deathOvers": 10.0
+  },
+  "JP Duminy": {
+   "exp": 9.77,
+   "deathOvers": 9.0
+  },
+  "JP Faulkner": {
+   "exp": 9.98,
+   "deathOvers": 77.8
+  },
+  "JR Hazlewood": {
+   "exp": 10.11,
+   "deathOvers": 54.8
+  },
+  "JR Hopes": {
+   "exp": 11.19,
+   "deathOvers": 18.0
+  },
+  "Jaskaran Singh": {
+   "exp": 11.77,
+   "deathOvers": 5.0
+  },
+  "Joginder Sharma": {
+   "exp": 11.04,
+   "deathOvers": 8.7
+  },
+  "K Goel": {
+   "exp": 9.88,
+   "deathOvers": 0.0
+  },
+  "K Gowtham": {
+   "exp": 10.75,
+   "deathOvers": 4.0
+  },
+  "K Kartikeya": {
+   "exp": 10.67,
+   "deathOvers": 4.0
+  },
+  "K Khejroliya": {
+   "exp": 11.09,
+   "deathOvers": 5.2
+  },
+  "K Rabada": {
+   "exp": 9.82,
+   "deathOvers": 114.0
+  },
+  "KA Jamieson": {
+   "exp": 12.06,
+   "deathOvers": 10.0
+  },
+  "KA Pollard": {
+   "exp": 10.69,
+   "deathOvers": 56.2
+  },
+  "KC Cariappa": {
+   "exp": 9.28,
+   "deathOvers": 3.0
+  },
+  "KH Pandya": {
+   "exp": 8.88,
+   "deathOvers": 36.2
+  },
+  "KJ Abbott": {
+   "exp": 11.0,
+   "deathOvers": 4.0
+  },
+  "KK Ahmed": {
+   "exp": 10.82,
+   "deathOvers": 69.2
+  },
+  "KK Cooper": {
+   "exp": 8.87,
+   "deathOvers": 44.0
+  },
+  "KL Nagarkoti": {
+   "exp": 10.54,
+   "deathOvers": 5.0
+  },
+  "KM Asif": {
+   "exp": 11.76,
+   "deathOvers": 4.2
+  },
+  "KMA Paul": {
+   "exp": 9.65,
+   "deathOvers": 8.2
+  },
+  "KMDN Kulasekara": {
+   "exp": 8.39,
+   "deathOvers": 5.0
+  },
+  "KP Appanna": {
+   "exp": 10.5,
+   "deathOvers": 2.0
+  },
+  "KP Pietersen": {
+   "exp": 9.84,
+   "deathOvers": 4.0
+  },
+  "KR Sen": {
+   "exp": 11.84,
+   "deathOvers": 10.2
+  },
+  "KT Maphaka": {
+   "exp": 11.3,
+   "deathOvers": 2.0
+  },
+  "KV Sharma": {
+   "exp": 10.51,
+   "deathOvers": 20.2
+  },
+  "KW Richardson": {
+   "exp": 10.36,
+   "deathOvers": 18.8
+  },
+  "Kamran Khan": {
+   "exp": 9.66,
+   "deathOvers": 5.7
+  },
+  "Karanveer Singh": {
+   "exp": 11.0,
+   "deathOvers": 4.0
+  },
+  "Kartik Tyagi": {
+   "exp": 10.53,
+   "deathOvers": 40.3
+  },
+  "Kuldeep Yadav": {
+   "exp": 8.87,
+   "deathOvers": 61.7
+  },
+  "L Balaji": {
+   "exp": 10.17,
+   "deathOvers": 83.7
+  },
+  "L Ngidi": {
+   "exp": 9.28,
+   "deathOvers": 41.3
+  },
+  "LE Plunkett": {
+   "exp": 9.25,
+   "deathOvers": 8.0
+  },
+  "LH Ferguson": {
+   "exp": 10.72,
+   "deathOvers": 56.2
+  },
+  "LJ Wright": {
+   "exp": 10.48,
+   "deathOvers": 3.8
+  },
+  "LR Shukla": {
+   "exp": 9.57,
+   "deathOvers": 13.0
+  },
+  "LS Livingstone": {
+   "exp": 8.92,
+   "deathOvers": 4.0
+  },
+  "Lalit Yadav": {
+   "exp": 10.42,
+   "deathOvers": 4.0
+  },
+  "M Ashwin": {
+   "exp": 9.24,
+   "deathOvers": 21.0
+  },
+  "M Jansen": {
+   "exp": 11.18,
+   "deathOvers": 28.5
+  },
+  "M Kartik": {
+   "exp": 8.47,
+   "deathOvers": 25.7
+  },
+  "M Markande": {
+   "exp": 10.67,
+   "deathOvers": 16.0
+  },
+  "M Morkel": {
+   "exp": 9.19,
+   "deathOvers": 65.0
+  },
+  "M Muralitharan": {
+   "exp": 8.4,
+   "deathOvers": 45.8
+  },
+  "M Ntini": {
+   "exp": 9.36,
+   "deathOvers": 6.0
+  },
+  "M Pathirana": {
+   "exp": 9.24,
+   "deathOvers": 67.0
+  },
+  "M Prasidh Krishna": {
+   "exp": 10.58,
+   "deathOvers": 93.3
+  },
+  "M Siddharth": {
+   "exp": 10.17,
+   "deathOvers": 4.0
+  },
+  "M Theekshana": {
+   "exp": 9.27,
+   "deathOvers": 26.0
+  },
+  "M Tiwari": {
+   "exp": 10.1,
+   "deathOvers": 2.0
+  },
+  "M de Lange": {
+   "exp": 10.7,
+   "deathOvers": 5.0
+  },
+  "MA Starc": {
+   "exp": 9.16,
+   "deathOvers": 59.5
+  },
+  "MA Wood": {
+   "exp": 11.24,
+   "deathOvers": 9.0
+  },
+  "MC Henriques": {
+   "exp": 9.7,
+   "deathOvers": 16.3
+  },
+  "MF Maharoof": {
+   "exp": 9.28,
+   "deathOvers": 17.0
+  },
+  "MG Bracewell": {
+   "exp": 9.88,
+   "deathOvers": 0.0
+  },
+  "MG Johnson": {
+   "exp": 9.52,
+   "deathOvers": 50.3
+  },
+  "MJ Clarke": {
+   "exp": 9.78,
+   "deathOvers": 1.0
+  },
+  "MJ Henry": {
+   "exp": 11.34,
+   "deathOvers": 4.0
+  },
+  "MJ McClenaghan": {
+   "exp": 9.59,
+   "deathOvers": 61.3
+  },
+  "MJ Santner": {
+   "exp": 9.7,
+   "deathOvers": 8.5
+  },
+  "MK Lomror": {
+   "exp": 9.88,
+   "deathOvers": 0.0
+  },
+  "MM Ali": {
+   "exp": 8.63,
+   "deathOvers": 9.5
+  },
+  "MM Patel": {
+   "exp": 10.5,
+   "deathOvers": 50.8
+  },
+  "MM Sharma": {
+   "exp": 10.25,
+   "deathOvers": 134.5
+  },
+  "MN Samuels": {
+   "exp": 9.96,
+   "deathOvers": 8.7
+  },
+  "MP Stoinis": {
+   "exp": 12.54,
+   "deathOvers": 29.2
+  },
+  "MP Yadav": {
+   "exp": 9.53,
+   "deathOvers": 6.2
+  },
+  "MR Marsh": {
+   "exp": 10.65,
+   "deathOvers": 20.2
+  },
+  "MS Gony": {
+   "exp": 10.25,
+   "deathOvers": 20.0
+  },
+  "Mayank Dagar": {
+   "exp": 9.33,
+   "deathOvers": 2.8
+  },
+  "Mohammad Asif": {
+   "exp": 10.0,
+   "deathOvers": 10.0
+  },
+  "Mohammad Hafeez": {
+   "exp": 9.88,
+   "deathOvers": 0.0
+  },
+  "Mohammad Nabi": {
+   "exp": 9.92,
+   "deathOvers": 3.5
+  },
+  "Mohammed Shami": {
+   "exp": 10.76,
+   "deathOvers": 121.3
+  },
+  "Mohammed Siraj": {
+   "exp": 10.4,
+   "deathOvers": 123.3
+  },
+  "Mohsin Khan": {
+   "exp": 9.86,
+   "deathOvers": 28.0
+  },
+  "Mujeeb Ur Rahman": {
+   "exp": 11.05,
+   "deathOvers": 12.0
+  },
+  "Mukesh Choudhary": {
+   "exp": 11.54,
+   "deathOvers": 13.5
+  },
+  "Mukesh Kumar": {
+   "exp": 12.15,
+   "deathOvers": 47.0
+  },
+  "Mustafizur Rahman": {
+   "exp": 9.18,
+   "deathOvers": 96.0
+  },
+  "N Burger": {
+   "exp": 8.76,
+   "deathOvers": 10.5
+  },
+  "N Rana": {
+   "exp": 8.96,
+   "deathOvers": 3.8
+  },
+  "N Thushara": {
+   "exp": 9.79,
+   "deathOvers": 11.0
+  },
+  "NLTC Perera": {
+   "exp": 11.09,
+   "deathOvers": 38.3
+  },
+  "NM Coulter-Nile": {
+   "exp": 9.57,
+   "deathOvers": 41.3
+  },
+  "NT Ellis": {
+   "exp": 10.45,
+   "deathOvers": 23.0
+  },
+  "Navdeep Saini": {
+   "exp": 9.43,
+   "deathOvers": 29.7
+  },
+  "Naveen-ul-Haq": {
+   "exp": 9.71,
+   "deathOvers": 26.5
+  },
+  "Nithish Kumar Reddy": {
+   "exp": 11.48,
+   "deathOvers": 7.2
+  },
+  "Noor Ahmad": {
+   "exp": 8.65,
+   "deathOvers": 25.2
+  },
+  "O Thomas": {
+   "exp": 9.7,
+   "deathOvers": 2.0
+  },
+  "OC McCoy": {
+   "exp": 9.35,
+   "deathOvers": 10.8
+  },
+  "OF Smith": {
+   "exp": 11.28,
+   "deathOvers": 3.0
+  },
+  "P Amarnath": {
+   "exp": 10.73,
+   "deathOvers": 3.0
+  },
+  "P Awana": {
+   "exp": 10.58,
+   "deathOvers": 28.5
+  },
+  "P Dubey": {
+   "exp": 10.0,
+   "deathOvers": 1.0
+  },
+  "P Kumar": {
+   "exp": 10.42,
+   "deathOvers": 98.7
+  },
+  "P Negi": {
+   "exp": 10.69,
+   "deathOvers": 13.3
+  },
+  "P Parameswaran": {
+   "exp": 9.73,
+   "deathOvers": 6.5
+  },
+  "P Sahu": {
+   "exp": 9.91,
+   "deathOvers": 3.0
+  },
+  "P Suyal": {
+   "exp": 10.09,
+   "deathOvers": 4.0
+  },
+  "PC Valthaty": {
+   "exp": 9.77,
+   "deathOvers": 3.2
+  },
+  "PD Collingwood": {
+   "exp": 8.45,
+   "deathOvers": 3.8
+  },
+  "PJ Cummins": {
+   "exp": 10.17,
+   "deathOvers": 81.5
+  },
+  "PJ Sangwan": {
+   "exp": 9.72,
+   "deathOvers": 22.7
+  },
+  "PP Chawla": {
+   "exp": 8.78,
+   "deathOvers": 74.0
+  },
+  "PP Hinge": {
+   "exp": 10.24,
+   "deathOvers": 9.0
+  },
+  "PP Ojha": {
+   "exp": 9.47,
+   "deathOvers": 47.7
+  },
+  "PV Tambe": {
+   "exp": 10.57,
+   "deathOvers": 13.0
+  },
+  "PVD Chameera": {
+   "exp": 11.04,
+   "deathOvers": 17.0
+  },
+  "PWH de Silva": {
+   "exp": 8.72,
+   "deathOvers": 20.0
+  },
+  "Pankaj Singh": {
+   "exp": 11.82,
+   "deathOvers": 8.0
+  },
+  "Parvez Rasool": {
+   "exp": 9.88,
+   "deathOvers": 0.0
+  },
+  "Prince Yadav": {
+   "exp": 10.54,
+   "deathOvers": 22.8
+  },
+  "R Ashwin": {
+   "exp": 8.36,
+   "deathOvers": 100.2
+  },
+  "R Bhatia": {
+   "exp": 8.86,
+   "deathOvers": 38.5
+  },
+  "R Dhawan": {
+   "exp": 10.24,
+   "deathOvers": 15.3
+  },
+  "R McLaren": {
+   "exp": 10.41,
+   "deathOvers": 14.0
+  },
+  "R Parag": {
+   "exp": 10.82,
+   "deathOvers": 2.2
+  },
+  "R Rampaul": {
+   "exp": 10.8,
+   "deathOvers": 8.7
+  },
+  "R Sai Kishore": {
+   "exp": 10.33,
+   "deathOvers": 13.5
+  },
+  "R Sathish": {
+   "exp": 12.91,
+   "deathOvers": 4.2
+  },
+  "R Sharma": {
+   "exp": 9.12,
+   "deathOvers": 25.7
+  },
+  "R Shepherd": {
+   "exp": 12.46,
+   "deathOvers": 14.0
+  },
+  "R Shukla": {
+   "exp": 11.54,
+   "deathOvers": 5.0
+  },
+  "R Tewatia": {
+   "exp": 8.65,
+   "deathOvers": 7.5
+  },
+  "R Vinay Kumar": {
+   "exp": 10.51,
+   "deathOvers": 109.5
+  },
+  "RA Jadeja": {
+   "exp": 8.87,
+   "deathOvers": 88.0
+  },
+  "RD Chahar": {
+   "exp": 8.64,
+   "deathOvers": 28.3
+  },
+  "RE van der Merwe": {
+   "exp": 8.56,
+   "deathOvers": 15.8
+  },
+  "RG Sharma": {
+   "exp": 9.28,
+   "deathOvers": 8.2
+  },
+  "RJ Gleeson": {
+   "exp": 10.38,
+   "deathOvers": 4.3
+  },
+  "RJ Harris": {
+   "exp": 9.37,
+   "deathOvers": 45.7
+  },
+  "RJW Topley": {
+   "exp": 11.39,
+   "deathOvers": 5.0
+  },
+  "RN ten Doeschate": {
+   "exp": 10.12,
+   "deathOvers": 1.0
+  },
+  "RP Meredith": {
+   "exp": 10.79,
+   "deathOvers": 21.7
+  },
+  "RP Singh": {
+   "exp": 9.3,
+   "deathOvers": 87.8
+  },
+  "RR Powar": {
+   "exp": 9.5,
+   "deathOvers": 4.0
+  },
+  "RR Raje": {
+   "exp": 10.1,
+   "deathOvers": 6.2
+  },
+  "RS Bopara": {
+   "exp": 9.8,
+   "deathOvers": 7.0
+  },
+  "RV Gomez": {
+   "exp": 10.4,
+   "deathOvers": 2.0
+  },
+  "Raghu Sharma": {
+   "exp": 10.34,
+   "deathOvers": 1.0
+  },
+  "Rashid Khan": {
+   "exp": 8.83,
+   "deathOvers": 105.0
+  },
+  "Rasikh Salam": {
+   "exp": 10.33,
+   "deathOvers": 24.3
+  },
+  "Ravi Bishnoi": {
+   "exp": 9.34,
+   "deathOvers": 44.2
+  },
+  "S Aravind": {
+   "exp": 9.71,
+   "deathOvers": 24.7
+  },
+  "S Badree": {
+   "exp": 9.23,
+   "deathOvers": 1.0
+  },
+  "S Dube": {
+   "exp": 10.57,
+   "deathOvers": 6.7
+  },
+  "S Gopal": {
+   "exp": 8.22,
+   "deathOvers": 9.2
+  },
+  "S Kaul": {
+   "exp": 8.84,
+   "deathOvers": 69.5
+  },
+  "S Kaushik": {
+   "exp": 11.34,
+   "deathOvers": 4.0
+  },
+  "S Ladda": {
+   "exp": 10.79,
+   "deathOvers": 6.0
+  },
+  "S Lamichhane": {
+   "exp": 10.08,
+   "deathOvers": 5.0
+  },
+  "S Nadeem": {
+   "exp": 9.63,
+   "deathOvers": 19.0
+  },
+  "S Narwal": {
+   "exp": 12.55,
+   "deathOvers": 3.0
+  },
+  "S Randiv": {
+   "exp": 9.64,
+   "deathOvers": 3.0
+  },
+  "S Sandeep Warrier": {
+   "exp": 9.88,
+   "deathOvers": 0.0
+  },
+  "S Sreesanth": {
+   "exp": 10.53,
+   "deathOvers": 22.7
+  },
+  "S Tyagi": {
+   "exp": 11.29,
+   "deathOvers": 1.8
+  },
+  "SB Bangar": {
+   "exp": 11.25,
+   "deathOvers": 4.0
+  },
+  "SB Jakati": {
+   "exp": 9.49,
+   "deathOvers": 21.8
+  },
+  "SB Styris": {
+   "exp": 10.11,
+   "deathOvers": 11.0
+  },
+  "SB Wagh": {
+   "exp": 10.6,
+   "deathOvers": 2.0
+  },
+  "SC Ganguly": {
+   "exp": 11.1,
+   "deathOvers": 2.0
+  },
+  "SE Bond": {
+   "exp": 9.77,
+   "deathOvers": 9.0
+  },
+  "SH Johnson": {
+   "exp": 9.86,
+   "deathOvers": 8.3
+  },
+  "SJ Srivastava": {
+   "exp": 9.83,
+   "deathOvers": 9.0
+  },
+  "SK Raina": {
+   "exp": 9.02,
+   "deathOvers": 21.5
+  },
+  "SK Trivedi": {
+   "exp": 9.09,
+   "deathOvers": 51.0
+  },
+  "SK Warne": {
+   "exp": 9.16,
+   "deathOvers": 36.0
+  },
+  "SL Malinga": {
+   "exp": 7.95,
+   "deathOvers": 186.2
+  },
+  "SM Curran": {
+   "exp": 11.2,
+   "deathOvers": 64.8
+  },
+  "SM Harwood": {
+   "exp": 10.42,
+   "deathOvers": 4.0
+  },
+  "SM Pollock": {
+   "exp": 9.67,
+   "deathOvers": 1.0
+  },
+  "SMSM Senanayake": {
+   "exp": 9.34,
+   "deathOvers": 4.0
+  },
+  "SN Thakur": {
+   "exp": 10.68,
+   "deathOvers": 124.8
+  },
+  "SP Narine": {
+   "exp": 7.36,
+   "deathOvers": 184.2
+  },
+  "SR Dubey": {
+   "exp": 10.11,
+   "deathOvers": 4.2
+  },
+  "SR Watson": {
+   "exp": 9.88,
+   "deathOvers": 96.2
+  },
+  "SS Cottrell": {
+   "exp": 11.55,
+   "deathOvers": 3.0
+  },
+  "ST Jayasuriya": {
+   "exp": 9.17,
+   "deathOvers": 10.0
+  },
+  "STR Binny": {
+   "exp": 9.78,
+   "deathOvers": 10.0
+  },
+  "SW Tait": {
+   "exp": 8.67,
+   "deathOvers": 25.0
+  },
+  "Sakib Hussain": {
+   "exp": 9.29,
+   "deathOvers": 13.0
+  },
+  "Sandeep Sharma": {
+   "exp": 10.52,
+   "deathOvers": 131.5
+  },
+  "Shahbaz Ahmed": {
+   "exp": 10.14,
+   "deathOvers": 8.7
+  },
+  "Shahid Afridi": {
+   "exp": 9.72,
+   "deathOvers": 6.0
+  },
+  "Shakib Al Hasan": {
+   "exp": 9.57,
+   "deathOvers": 32.3
+  },
+  "Shashank Singh": {
+   "exp": 11.09,
+   "deathOvers": 3.0
+  },
+  "Shivam Mavi": {
+   "exp": 10.95,
+   "deathOvers": 31.2
+  },
+  "Shivam Sharma": {
+   "exp": 9.75,
+   "deathOvers": 4.0
+  },
+  "Shivang Kumar": {
+   "exp": 10.4,
+   "deathOvers": 2.0
+  },
+  "Shoaib Ahmed": {
+   "exp": 11.0,
+   "deathOvers": 3.0
+  },
+  "Sikandar Raza": {
+   "exp": 9.88,
+   "deathOvers": 0.0
+  },
+  "Simarjeet Singh": {
+   "exp": 10.22,
+   "deathOvers": 6.0
+  },
+  "Sohail Tanvir": {
+   "exp": 7.79,
+   "deathOvers": 17.2
+  },
+  "Suyash Sharma": {
+   "exp": 9.44,
+   "deathOvers": 15.8
+  },
+  "Swapnil Singh": {
+   "exp": 9.88,
+   "deathOvers": 0.0
+  },
+  "T Natarajan": {
+   "exp": 10.14,
+   "deathOvers": 105.2
+  },
+  "T Shamsi": {
+   "exp": 11.0,
+   "deathOvers": 3.0
+  },
+  "T Thushara": {
+   "exp": 10.26,
+   "deathOvers": 7.5
+  },
+  "TA Boult": {
+   "exp": 10.56,
+   "deathOvers": 124.3
+  },
+  "TG Southee": {
+   "exp": 10.42,
+   "deathOvers": 58.0
+  },
+  "TK Curran": {
+   "exp": 11.78,
+   "deathOvers": 18.5
+  },
+  "TL Suman": {
+   "exp": 10.59,
+   "deathOvers": 4.0
+  },
+  "TM Dilshan": {
+   "exp": 9.04,
+   "deathOvers": 4.2
+  },
+  "TM Head": {
+   "exp": 9.42,
+   "deathOvers": 4.0
+  },
+  "TP Sudhindra": {
+   "exp": 10.98,
+   "deathOvers": 3.7
+  },
+  "TS Mills": {
+   "exp": 9.98,
+   "deathOvers": 10.8
+  },
+  "TU Deshpande": {
+   "exp": 11.53,
+   "deathOvers": 59.8
+  },
+  "UT Yadav": {
+   "exp": 10.49,
+   "deathOvers": 122.0
+  },
+  "Umar Gul": {
+   "exp": 10.65,
+   "deathOvers": 7.5
+  },
+  "Umran Malik": {
+   "exp": 10.17,
+   "deathOvers": 12.2
+  },
+  "V Kohli": {
+   "exp": 10.95,
+   "deathOvers": 4.3
+  },
+  "V Nigam": {
+   "exp": 8.29,
+   "deathOvers": 6.0
+  },
+  "V Pratap Singh": {
+   "exp": 10.0,
+   "deathOvers": 7.0
+  },
+  "V Puthur": {
+   "exp": 10.3,
+   "deathOvers": 2.0
+  },
+  "V Sehwag": {
+   "exp": 11.06,
+   "deathOvers": 3.7
+  },
+  "V Shankar": {
+   "exp": 9.36,
+   "deathOvers": 7.5
+  },
+  "V Viyaskanth": {
+   "exp": 9.88,
+   "deathOvers": 0.0
+  },
+  "VG Arora": {
+   "exp": 10.41,
+   "deathOvers": 37.3
+  },
+  "VR Aaron": {
+   "exp": 11.02,
+   "deathOvers": 34.7
+  },
+  "VR Iyer": {
+   "exp": 9.93,
+   "deathOvers": 5.5
+  },
+  "VRV Singh": {
+   "exp": 9.12,
+   "deathOvers": 18.0
+  },
+  "VS Malik": {
+   "exp": 9.93,
+   "deathOvers": 1.2
+  },
+  "VY Mahesh": {
+   "exp": 8.6,
+   "deathOvers": 10.5
+  },
+  "Vijaykumar Vyshak": {
+   "exp": 11.69,
+   "deathOvers": 20.5
+  },
+  "W O'Rourke": {
+   "exp": 10.55,
+   "deathOvers": 2.3
+  },
+  "WA Mota": {
+   "exp": 10.5,
+   "deathOvers": 4.0
+  },
+  "WD Parnell": {
+   "exp": 8.9,
+   "deathOvers": 38.5
+  },
+  "WG Jacks": {
+   "exp": 9.87,
+   "deathOvers": 1.8
+  },
+  "WPUJC Vaas": {
+   "exp": 10.82,
+   "deathOvers": 8.0
+  },
+  "Washington Sundar": {
+   "exp": 9.93,
+   "deathOvers": 14.7
+  },
+  "XC Bartlett": {
+   "exp": 10.34,
+   "deathOvers": 11.8
+  },
+  "Y Nagar": {
+   "exp": 9.88,
+   "deathOvers": 0.0
+  },
+  "Y Venugopal Rao": {
+   "exp": 11.0,
+   "deathOvers": 4.0
+  },
+  "YA Abdulla": {
+   "exp": 10.82,
+   "deathOvers": 9.8
+  },
+  "YK Pathan": {
+   "exp": 9.59,
+   "deathOvers": 13.2
+  },
+  "YS Chahal": {
+   "exp": 9.51,
+   "deathOvers": 112.2
+  },
+  "Yash Dayal": {
+   "exp": 10.74,
+   "deathOvers": 38.0
+  },
+  "Yash Raj Punja": {
+   "exp": 8.91,
+   "deathOvers": 3.0
+  },
+  "Yash Thakur": {
+   "exp": 11.34,
+   "deathOvers": 31.2
+  },
+  "Yudhvir Singh": {
+   "exp": 10.46,
+   "deathOvers": 3.0
+  },
+  "Yuvraj Singh": {
+   "exp": 8.61,
+   "deathOvers": 18.8
+  },
+  "Z Khan": {
+   "exp": 9.11,
+   "deathOvers": 101.2
+  },
+  "Zeeshan Ansari": {
+   "exp": 10.91,
+   "deathOvers": 3.8
+  }
+ }
+}

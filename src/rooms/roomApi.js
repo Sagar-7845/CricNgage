@@ -5,6 +5,8 @@
 //   scores/{id}/{key} { points, source, label, at }
 //   chat/{key} { kind, pid, nickname, team, text, label, ts }
 //   calls/{overId}/{id} { runs?, wicket?, boundary? }
+//   reviews/{id} { startedAt, lockAt, ...the review, calls/{pid} { hash, at }, reveals/{pid} { choice, salt } }   (DRS Call)
+//   taps/{ballKey}/{pid} server time     ("Review taken!" button)
 //   challenges/{id} { ...see roomChallenge.js, picks/{k}/commits|reveals/{id} }
 import {
   get, limitToLast, onDisconnect, onValue, orderByChild, push, query, ref, remove, runTransaction, serverTimestamp, set, update,
@@ -69,6 +71,8 @@ export function subscribeRoom(db, code, on) {
     listen('presence', 'presence'),
     listen('scores', 'scores'),
     listen('calls', 'calls'),
+    listen('reviews', 'reviews'),
+    listen('taps', 'taps'),
     listen('challenges', 'challenges'),
     listen('chat', 'chat', query(at(db, code, 'chat'), orderByChild('ts'), limitToLast(KEEP_MESSAGES))),
   ];
@@ -93,6 +97,29 @@ export const award = (db, code, id, key, a) =>
   runTransaction(at(db, code, `scores/${id}/${key}`), (cur) => (cur === null ? a : undefined));
 
 export const writeCalls = (db, code, overId, id, calls) => set(at(db, code, `calls/${overId}/${id}`), calls);
+
+// ----- DRS Call: real-time locking -----
+// The host starts a review by writing `startedAt` as the server's timestamp, then `lockAt` as that
+// timestamp plus 20 seconds (the database rules check both). Calls are written as a hash while the
+// window is open (the rules reject a write after the lock) and revealed after it, so nobody sees
+// another player's call early.
+
+export const REVIEW_MS = 20000;
+
+export async function startReview(db, code, id, meta) {
+  const node = at(db, code, `reviews/${id}`);
+  if ((await get(node)).exists()) return;
+  await set(node, { ...meta, startedAt: serverTimestamp() });
+  const started = await get(at(db, code, `reviews/${id}/startedAt`));
+  await set(at(db, code, `reviews/${id}/lockAt`), Number(started.val()) + REVIEW_MS);
+}
+
+export const commitReviewCall = (db, code, id, me, hash) => set(at(db, code, `reviews/${id}/calls/${me}`), { hash, at: serverTimestamp() });
+export const clearReviewCall = (db, code, id, me) => remove(at(db, code, `reviews/${id}/calls/${me}`));
+export const revealReviewCall = (db, code, id, me, reveal) => set(at(db, code, `reviews/${id}/reveals/${me}`), reveal);
+
+/** A tap on "Review taken!" for the latest ball. */
+export const tapReview = (db, code, ballKey, me) => set(at(db, code, `taps/${ballKey}/${me}`), serverTimestamp());
 
 // ----- two-player Challenge -----
 

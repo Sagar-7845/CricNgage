@@ -4,6 +4,12 @@ import { addPoints, settleClaim } from './match/challenge.js';
 import { shortName } from './match/cricsheet.js';
 import { createCurrentFeed, createDemoFeed } from './match/currentMatch.js';
 import { lastBallIndex, markers as timelineMarkers, stageAt, stagePositions, tourMatchup } from './demo/stages.js';
+import { allReviews } from './match/drs.js';
+import { captainReducer, createCaptainState, opensCaptain, verdictView as captainVerdict } from './match/captain.js';
+import { captainModel, reviewData, simulatedReviews } from './match/currentMatch.js';
+import { useReviews } from './hooks/useReviews.js';
+import { DrsCallSheet, ThirdUmpire } from './components/room/DrsCall.jsx';
+import { CaptainCallSheet } from './components/room/CaptainCall.jsx';
 import { TOUR, TOUR_DEFAULTS } from './demo/tour.js';
 import { CoachMark } from './components/demo/CoachMark.jsx';
 import { DemoBar } from './components/demo/DemoBar.jsx';
@@ -32,6 +38,7 @@ import { OverResult } from './components/room/OverResult.jsx';
 import { PlayOverSetup } from './components/room/PlayOverSetup.jsx';
 import { TeamPicker } from './components/room/TeamPicker.jsx';
 import { CallsLog } from './components/room/NextOverCall.jsx';
+import { ReviewTakenButton } from './components/room/ReviewTaken.jsx';
 import { MilestoneCallSheet, MilestoneLog } from './components/room/MilestoneCall.jsx';
 import { PreMatch, TossLine } from './components/prematch/PreMatch.jsx';
 import { StarStrip } from './components/prematch/StarStrip.jsx';
@@ -57,11 +64,20 @@ const VISIBLE_MOMENTS = 3;
 export default function MatchApp({ session = null, rooms = null, demo = null }) {
   // The match being followed. It keeps running while you play a duel.
   const [feed] = useState(() => session?.feed ?? (demo ? createDemoFeed() : createCurrentFeed()));
-  const { events, status } = useMatchFeed(feed);
-  const sb = useMemo(() => scoreboard(events, feed.info), [events, feed]);
+  const { events: feedEvents, status } = useMatchFeed(feed);
   // Every feature records its points here; totals, breakdown and the leaderboard are derived from it.
-  const ledger = useLedger({ session, events });
+  const ledger = useLedger({ session, events: feedEvents });
   const record = ledger.record;
+  const [epoch, setEpoch] = useState(0); // bumps when the Demo Tour jumps, so the engines re-read the log
+  const blockedRef = useRef(false);
+  // DRS Call. In Live Match only reviews from the real feed count; the Demo Tour can add simulated ones (one switch).
+  const [simOn, setSimOn] = useState(true);
+  const simulated = Boolean(demo) && simOn;
+  const reviews = useReviews({ feed, feedEvents, status, session, simulated, overlay: simulatedReviews, data: reviewData, blockedRef, epoch, record });
+  const { drs, dispatch: dispatchDrs } = reviews;
+  // The reviewed ball stays off the scoreboard (and every engine) until the third umpire has decided.
+  const events = reviews.events;
+  const sb = useMemo(() => scoreboard(events, feed.info), [events, feed]);
 
   // The team you back decides your role in "Play the over". Remembered.
   const [soloTeam, setTeam] = useState(() => loadTeam(feed.info.teams) ?? (demo ? feed.info.teams[1] : null));
@@ -77,7 +93,6 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
   // Moments: the trigger engine sees each new event once.
   const [triggers, setTriggers] = useState(() => ({ state: createTriggerState(), moments: [] }));
   const [dismissed, setDismissed] = useState([]);
-  const [epoch, setEpoch] = useState(0); // bumps when the Demo Tour jumps, so the engines re-read the log
   useEffect(() => {
     setTriggers((t) => {
       const r = stepTriggers(t.state, events, feed.history);
@@ -100,9 +115,10 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
   const [calls, dispatchCalls] = useReducer(callReducer, undefined, createCallState);
   // Milestone Call: the middle overs' version, every 3 overs (see match/phases.js).
   const [milestones, dispatchMilestones] = useReducer(milestoneReducer, undefined, createMilestoneState);
+  // Captain's Call: fans of the bowling side choose the next over's bowler in overs 16 to 20 (Next Over Call is for the batting side).
+  const [captain, dispatchCaptain] = useReducer(captainReducer, undefined, createCaptainState);
   // No call window or verdict pop-up while a duel is on: they would cut across the picks.
   const overDuelOn = screen.name === 'duel' || screen.name === 'room-duel';
-  const blockedRef = useRef(false);
   blockedRef.current = overDuelOn;
   useEffect(() => {
     if (!callProbs) return;
@@ -114,18 +130,20 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
     }
     const fresh = Date.now() - now < (WINDOW_SECONDS - 2) * 1000;
     const shared = { events, now, maxOvers: feed.info.overs, blocked: blockedRef.current, fresh };
-    dispatchCalls({ type: 'events', ...shared, probs: callProbs, opensBefore: (n) => windowKind(n) === 'over' });
+    dispatchCalls({ type: 'events', ...shared, probs: callProbs, opensBefore: (n, innings) => windowKind(n) === 'over' && !opensCaptain(n, innings, team, events) });
+    dispatchCaptain({ type: 'events', ...shared, info: feed.info, model: captainModel, squadOf: (t) => feed.info.players?.[t] ?? [], opensBefore: (n, innings) => opensCaptain(n, innings, team, events) });
     if (feed.milestoneData) dispatchMilestones({ type: 'events', ...shared, data: feed.milestoneData, opensBefore: (n) => windowKind(n) === 'milestone' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [events, feed, callProbs, epoch]);
+  }, [events, feed, callProbs, epoch, team]);
   useEffect(() => {
     if (!overDuelOn) {
+      dispatchCaptain({ type: 'clear-skipped' });
       dispatchCalls({ type: 'clear-skipped' });
       dispatchMilestones({ type: 'clear-skipped' });
     }
   }, [overDuelOn]);
   // The call is only fair at a pace you can follow: drop to 1x when a window opens.
-  const windowId = calls.window?.id ?? milestones.window?.id;
+  const windowId = calls.window?.id ?? milestones.window?.id ?? captain.window?.id;
   useEffect(() => {
     if (windowId && feed.setSpeed) feed.setSpeed(1); // in a room only the host's call counts
   }, [windowId, feed]);
@@ -156,6 +174,16 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
       record('milestone', h.id, h.total, 'Milestone Call');
     }
   }, [milestones.history, record]);
+  const awardedCaptain = useRef(new Set());
+  useEffect(() => {
+    for (const h of captain.history) {
+      if (awardedCaptain.current.has(h.id)) continue;
+      awardedCaptain.current.add(h.id);
+      record('captain', h.id, h.points, `Captain's Call, over ${h.completed + 1}`);
+    }
+  }, [captain.history, record]);
+  const chooseCaptain = useCallback((name) => dispatchCaptain({ type: 'choose', name }), []);
+  const lockCaptain = useCallback(() => dispatchCaptain({ type: 'lock' }), []);
   const chooseMilestone = useCallback((call, choice) => dispatchMilestones({ type: 'choose', call, choice }), []);
   const expireMilestone = useCallback(() => dispatchMilestones({ type: 'expire' }), []);
   const lockMilestones = useCallback(() => dispatchMilestones({ type: 'lock' }), []);
@@ -193,6 +221,8 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
   const candidates = [
     tossSettled && tossSettled.verdicts.length > 0 ? tossVerdict(tossSettled, realToss) : null,
     ...[...milestones.history].reverse(),
+    ...[...reviews.verdicts].reverse(),
+    ...[...captain.history].reverse().map(captainVerdict),
     latest ? verdictView(latest, crowd) : null,
   ].filter(Boolean);
   const verdict = overDuelOn ? null : (candidates.find((v) => !seenVerdicts.includes(v.id)) ?? null);
@@ -362,7 +392,8 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
   };
 
   // ----- Demo Tour: stages, timeline markers, jumping and the guided tour -----
-  const timeline = useMemo(() => (demo ? timelineMarkers(feed.source, feed.history) : []), [demo, feed]);
+  const reviewList = useMemo(() => (demo ? allReviews(feed.source, { overlay: simulatedReviews, simulated }) : []), [demo, feed, simulated]);
+  const timeline = useMemo(() => (demo ? timelineMarkers(feed.source, feed.history, reviewList) : []), [demo, feed, reviewList]);
   const stages = useMemo(() => (demo ? stagePositions(feed.source, timeline) : []), [demo, feed, timeline]);
   const currentStage = demo ? stageAt(events, status.position, stages, feed.info) : null;
   const [tourStep, setTourStep] = useState(demo ? 0 : null);
@@ -375,6 +406,8 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
       const q = lastBallIndex(log); // re-read the last ball, so whatever is due at this position opens
       dispatchCalls({ type: 'reset', processed: q, events: log, probs: callProbs });
       dispatchMilestones({ type: 'reset', processed: q, events: log });
+      dispatchCaptain({ type: 'reset', processed: q, events: log, model: captainModel, info: feed.info });
+      dispatchDrs({ type: 'reset', processed: q });
       setTriggers({ state: stepTriggers(createTriggerState(), log.slice(0, q), feed.history).state, moments: [] });
       setDismissed([]);
       setScreen({ name: 'room' });
@@ -423,6 +456,8 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
       onTour={() => (tourStep === null ? goStep(0) : setTourStep(null))}
       onRestart={demo.onRestart}
       onExit={demo.onExit}
+      simulated={simOn}
+      onSimulated={() => setSimOn((v) => !v)}
     />
   ) : null;
 
@@ -443,7 +478,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
   return (
     <div className={`app${inRoomTabs ? ' app--tabs' : ''}`}>
       {screen.name !== 'room' && <LiveStrip sb={sb} status={status} />}
-      <CallPrompt calls={{ skipped: calls.skipped ?? milestones.skipped }} blocked={overDuelOn} />
+      <CallPrompt calls={{ skipped: calls.skipped ?? milestones.skipped ?? captain.skipped ?? drs.skipped }} blocked={overDuelOn} />
 
       {needTeam && <TeamPicker info={feed.info} onPick={chooseTeam} />}
 
@@ -484,6 +519,8 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
           calls={calls}
           callProbs={callProbs}
           milestones={feed.milestoneData ? milestones : null}
+          extraLock={Boolean(drs.current)}
+          reviewButton={reviews.fan ? <ReviewTakenButton fan={reviews.fan} /> : null}
           prematch={
             started || !feed.tossData ? null : (
               <PreMatch
@@ -581,6 +618,9 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
       {feed.milestoneData && (
         <MilestoneCallSheet milestones={milestones} onChoose={chooseMilestone} onLock={lockMilestones} onExpire={expireMilestone} />
       )}
+      <CaptainCallSheet captain={captain} onChoose={chooseCaptain} onLock={lockCaptain} onExpire={lockCaptain} />
+      <DrsCallSheet drs={drs} data={reviewData} onChoose={reviews.choose} onExpire={reviews.expire} />
+      <ThirdUmpire drs={drs} onReveal={reviews.reveal} onFinish={reviews.finish} />
       <CallVerdict verdict={verdict} onDismiss={dismissVerdict} />
 
       {demo && tourStep !== null && screen.name === 'room' && (
@@ -588,7 +628,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
           step={TOUR[tourStep]}
           index={tourStep}
           count={TOUR.length}
-          waiting={Boolean(calls.window || milestones.window)}
+          waiting={Boolean(calls.window || milestones.window || captain.window || drs.current)}
           onNext={nextStep}
           onBack={() => goStep(Math.max(0, tourStep - 1))}
           onSkip={() => setTourStep(null)}

@@ -51,9 +51,10 @@ export function CountdownRing({ left, total }) {
  *  window       { id, openedAt, seconds } while open, otherwise null
  *  onExpire     the countdown reached zero
  *  onClose      closed by Escape or a tap on the backdrop
- *  action       { label, onClick, variant? } the primary button
+ *  action       { label, onClick, variant?, disabled? } the primary button
+ *  dismissible  false: Escape and a tap outside do nothing (DRS Call: the window ends at its lock, not before)
  */
-export function CallSheet({ window, title, subtitle, onExpire, onClose, action, children }) {
+export function CallSheet({ window, title, subtitle, onExpire, onClose, action, dismissible = true, children }) {
   const ref = useRef(null);
   const titleId = useId();
   const open = Boolean(window);
@@ -71,9 +72,10 @@ export function CallSheet({ window, title, subtitle, onExpire, onClose, action, 
       ref={ref}
       className="sheet sheet--call"
       aria-labelledby={titleId}
-      onClose={onClose}
+      onClose={dismissible ? onClose : undefined}
+      onCancel={dismissible ? undefined : (e) => e.preventDefault()}
       onClick={(e) => {
-        if (e.target === ref.current) onClose();
+        if (dismissible && e.target === ref.current) onClose();
       }}
     >
       <div className="sheet__body call-sheet">
@@ -90,6 +92,7 @@ export function CallSheet({ window, title, subtitle, onExpire, onClose, action, 
             <button
               type="button"
               className={`btn btn--wide ${action.variant === 'ghost' ? 'btn--ghost' : 'btn--primary'}`}
+              disabled={action.disabled}
               onClick={action.onClick}
             >
               {action.label}

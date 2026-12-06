@@ -8,7 +8,8 @@ export const VERDICT_MS = 4000;
  * `autoDismissMs`, or on a tap (a tap needs the page free: while a call sheet is open it simply
  * auto-dismisses). Not modal: it never traps focus.
  *
- *  verdict  { id, title, subtitle?, rows: [{ key, label, text, won, points, crowd? }], total, anyWon }
+ *  verdict  { id, title, subtitle?, rows: [{ key, label, text, won, points, crowd?, result?, detail? }], total, anyWon, notes? }
+ *           result: replaces Won or Lost (for example Beat); detail: extra lines under the label; notes: lines under the total
  *           crowd: { right, total } shows how many others got that call right (rooms)
  */
 export function CallVerdict({ verdict, onDismiss, autoDismissMs = VERDICT_MS }) {
@@ -50,18 +51,24 @@ export function CallVerdict({ verdict, onDismiss, autoDismissMs = VERDICT_MS }) 
             <li key={r.key} className={r.won ? 'is-won' : 'is-lost'}>
               <span className="verdict__label">
                 {r.label}
+                {r.detail?.map((line) => (
+                  <span key={line} className="verdict__crowd">{line}</span>
+                ))}
                 {r.crowd && r.crowd.total > 0 && (
                   <span className="verdict__crowd">{r.crowd.right} of {r.crowd.total} in the room got it right</span>
                 )}
               </span>
-              <span className="verdict__result">{r.won ? 'Won' : 'Lost'}</span>
-              <span className="verdict__pts">{r.won ? `+${r.points}` : '0'}</span>
+              <span className="verdict__result">{r.result ?? (r.won ? 'Won' : 'Lost')}</span>
+              <span className="verdict__pts">{r.won || r.points > 0 ? `+${r.points}` : '0'}</span>
             </li>
           ))}
         </ul>
         <span className="verdict__total">
           {verdict.totalLabel ?? 'This over'} <strong>{verdict.total > 0 ? `+${verdict.total}` : '0'}</strong> points
         </span>
+        {verdict.notes?.map((n) => (
+          <span key={n} className="verdict__note">{n}</span>
+        ))}
       </button>
     </div>
   );

@@ -6,8 +6,8 @@ export const TOUR = [
   { id: 'nextover', stage: 'powerplay', title: 'Next Over Call', text: 'An over just ended, so a 30-second window opened for the next one. Call its runs, a wicket and a boundary, then lock your calls.' },
   { id: 'milestone', stage: 'middle', title: 'Milestone Call', text: 'In the middle overs the calls change: yes or no questions made from the live match, such as a batter reaching 50. Each settles the moment it is decided.' },
   { id: 'playover', stage: 'matchup', title: 'Play the over', text: 'A big bowler-batter contest appeared under Moments. Tap Play the over to duel it against the AI, or press Next to carry on.' },
-  { id: 'review', stage: 'review', title: 'A review moment', text: 'This match file has no DRS reviews, so we stopped at a wicket, the kind of moment a review would be asked for. DRS Call will appear here when it is built.' },
-  { id: 'death', stage: 'death', title: 'Death overs', text: 'Back to Next Over Call for the last overs. Captain’s Call will join here in a later phase.' },
+  { id: 'drs', stage: 'review', title: 'DRS Call', text: 'A review started and the replay paused. This match file has no real reviews, so this one is simulated and tagged as such, and it always agrees with what really happened on the ball. Call "Decision stands" or "Overturned" before the 20 seconds end: the heartbeat speeds up, and points fall from full to half as the lock nears.' },
+  { id: 'captain', stage: 'death', title: 'Captain’s Call', text: 'In the death overs, fans of the bowling side become the captain: pick who bowls the next over. A model trained on past IPL matches judges your choice against the real captain’s. Fans of the batting side get Next Over Call instead.' },
   { id: 'breakdown', stage: 'result', title: 'Your score breakdown', text: 'The match is over. Every point you earned is listed below by feature, all from one points ledger. Points only.', last: true },
 ];
 

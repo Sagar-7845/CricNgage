@@ -10,12 +10,19 @@ import { callReducer, createCallState, probabilities } from '../match/overCall.j
 import { windowKind } from '../match/phases.js';
 import { basePoints, starSummary } from '../match/starPicks.js';
 import { createTriggerState, stepTriggers } from '../match/triggers.js';
+import overlay from '../data/simulated-reviews.json';
+import captainModel from '../data/captain-model.json';
+import { allReviews } from '../match/drs.js';
+import { captainReducer, createCaptainState, opensCaptain } from '../match/captain.js';
 import { STAGES, lastBallIndex, markers, overEnd, reviewAnchor, snap, stageAt, stagePositions, tourMatchup } from './stages.js';
 import { TOUR } from './tour.js';
 
 const parsed = parseCricsheet(matchJson);
 const source = parsed.events;
 const ms = markers(source, history);
+const simReviews = allReviews(source, { overlay, simulated: true });
+const msSim = markers(source, history, simReviews);
+const stagesSim = stagePositions(source, msSim);
 const stages = stagePositions(source, ms);
 const at = (id) => stages.find((s) => s.id === id).position;
 const probs = probabilities(overData);
@@ -35,7 +42,7 @@ describe('stages', () => {
   it('lists the stages in order, ready for DRS Call and Captain\'s Call to slot in', () => {
     expect(STAGES.map((s) => s.label)).toEqual(['Pre-match', 'Powerplay', 'Middle overs', 'Death overs', 'Review moment', 'Innings break', 'Result']);
     expect(Array.isArray(STAGES[4].features)).toBe(true);
-    expect(TOUR.map((t) => t.id)).toEqual(['toss', 'star', 'nextover', 'milestone', 'playover', 'review', 'death', 'breakdown']);
+    expect(TOUR.map((t) => t.id)).toEqual(['toss', 'star', 'nextover', 'milestone', 'playover', 'drs', 'captain', 'breakdown']);
     for (const t of TOUR) if (t.stage && t.stage !== 'matchup') expect(STAGES.some((s) => s.id === t.stage)).toBe(true);
   });
   it('anchors every stage at a real, ball-aligned position', () => {
@@ -57,6 +64,18 @@ describe('stages', () => {
     expect(reviewAnchor(ms)).toBe(ms.find((m) => m.type === 'wicket').position);
     expect(reviewAnchor([{ type: 'review', position: 9 }, { type: 'wicket', position: 3 }])).toBe(9);
     expect(ms.every((m, i) => i === 0 || ms[i - 1].position <= m.position)).toBe(true);
+  });
+  it('anchors the review stage at the first simulated review while the overlay is on', () => {
+    expect(msSim.filter((m) => m.type === 'review')).toHaveLength(4);
+    expect(msSim.find((m) => m.type === 'review').text).toContain('Simulated review');
+    const first = stagesSim.find((s) => s.id === 'review').position;
+    expect(first).toBe(snap(source, overlay.reviews[0].seq + 1));
+    expect(source[first - 1].label).toBe(overlay.reviews[0].label);
+    expect(stageAt(source.slice(0, first), first, stagesSim, parsed.info)).toBe('review');
+  });
+  it('the overlay switched off leaves only what the real feed reports', () => {
+    expect(allReviews(source, { overlay, simulated: false })).toHaveLength(0);
+    expect(stages.find((s) => s.id === 'review').position).toBe(reviewAnchor(ms)); // the first wicket
   });
   it('names the stage at a position', () => {
     const at2 = (p) => stageAt(source.slice(0, p), p, stages, parsed.info);
@@ -162,5 +181,29 @@ describe('the demo feed', () => {
   });
   it('a live match feed has no seek', () => {
     expect(createReplayFeed(parsed).seek).toBeUndefined();
+  });
+});
+
+describe("the Death overs stage opens Captain's Call first", () => {
+  const team = parsed.info.teams[1]; // the demo backs Mumbai Indians, who bowl the first innings
+  const deathAt = at('death');
+  const events = source.slice(0, deathAt);
+  const q = lastBallIndex(events);
+  const input = { events, now: 1, maxOvers: 20, blocked: false };
+  const squadOf = (t) => parsed.info.players[t] ?? [];
+
+  it('the bowling side gets Captain\'s Call and no Next Over Call at that moment', () => {
+    const cap = captainReducer(captainReducer(createCaptainState(), { type: 'reset', processed: q }), { type: 'events', ...input, info: parsed.info, model: captainModel, squadOf, opensBefore: (n, innings) => opensCaptain(n, innings, team, events) });
+    expect(cap.window).toMatchObject({ id: 'c-1-15', completed: 15 });
+    const calls = callReducer(callReducer(createCallState(), { type: 'reset', processed: q }), { type: 'events', ...input, probs, opensBefore: (n, innings) => windowKind(n) === 'over' && !opensCaptain(n, innings, team, events) });
+    expect(calls.window).toBeNull();
+  });
+
+  it('the batting side still gets Next Over Call', () => {
+    const batting = parsed.info.teams[0];
+    const cap = captainReducer(captainReducer(createCaptainState(), { type: 'reset', processed: q }), { type: 'events', ...input, info: parsed.info, model: captainModel, squadOf, opensBefore: (n, innings) => opensCaptain(n, innings, batting, events) });
+    expect(cap.window).toBeNull();
+    const calls = callReducer(callReducer(createCallState(), { type: 'reset', processed: q }), { type: 'events', ...input, probs, opensBefore: (n, innings) => windowKind(n) === 'over' && !opensCaptain(n, innings, batting, events) });
+    expect(calls.window?.id).toBe('1-15');
   });
 });

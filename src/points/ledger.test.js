@@ -43,10 +43,12 @@ describe('points ledger', () => {
     expect(rows.find((r) => r.feature === 'toss').points).toBe(35);
     expect(rows.map((r) => r.feature)).toEqual(['toss', 'star', 'call', 'milestone', 'over', 'challenge']);
   });
-  it('lists planned features (DRS Call, Captain\'s Call) only once they earn points', () => {
-    expect(FEATURES.filter((f) => f.planned).map((f) => f.id)).toEqual(['drs', 'captain']);
-    const e = entriesOf(add(createLedger(), { feature: 'drs', ref: 'r1', points: 12 }));
+  it("lists DRS Call and Captain's Call only once they earn points", () => {
+    expect(FEATURES.filter((f) => f.onlyWhenEarned).map((f) => f.id)).toEqual(['drs', 'captain']);
+    expect(breakdownFor([], 'p1').map((r) => r.feature)).not.toContain('drs');
+    const e = entriesOf(add(add(createLedger(), { feature: 'drs', ref: 'r1', points: 12 }), { feature: 'captain', ref: 'c1', points: 7 }));
     expect(breakdownFor(e, 'p1').find((r) => r.feature === 'drs').points).toBe(12);
+    expect(breakdownFor(e, 'p1').find((r) => r.feature === 'captain').points).toBe(7);
   });
 });
 
