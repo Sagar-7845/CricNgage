@@ -14,6 +14,11 @@ const partnership50 = Array.from({ length: 50 }, pair); // by the partnership's 
 const SPAN_STARTS = [6, 9, 12]; // overs completed when a 3-over milestone window opens
 const wicketBucket = (w) => (w <= 1 ? 0 : w <= 3 ? 1 : 2);
 const span = Object.fromEntries(SPAN_STARTS.map((k) => [k, [[], [], []]]));
+// Phase 5c: the same three tables split by innings (index 0 = first, 1 = second), for context-aware odds.
+const batter50By = [0, 1].map(() => Array.from({ length: 50 }, pair));
+const partnership50By = [0, 1].map(() => Array.from({ length: 50 }, pair));
+const spanBy = [0, 1].map(() => Object.fromEntries(SPAN_STARTS.map((k) => [k, [[], [], []]])));
+let inningsCount = 0;
 const toss = { matches: 0, bat: 0, field: 0 };
 let matches = 0;
 
@@ -25,8 +30,11 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
     toss.matches += 1;
     toss[d] += 1;
   }
+  inningsCount = 0;
   for (const inn of m.innings) {
     if (inn.super_over) continue;
+    const ii = Math.min(inningsCount, 1);
+    inningsCount += 1;
     const bat = new Map(); // batter -> { runs, seen:Set of scores hit, resolved }
     const seenBat = new Map(); // batter -> Set of scores passed through exactly
     let teamRuns = 0;
@@ -68,7 +76,8 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
     const finalScore = bat;
     for (const x of batSeen) {
       batter50[x.s][1] += 1;
-      if ((finalScore.get(x.b) ?? 0) >= 50) batter50[x.s][0] += 1;
+      batter50By[ii][x.s][1] += 1;
+      if ((finalScore.get(x.b) ?? 0) >= 50) { batter50[x.s][0] += 1; batter50By[ii][x.s][0] += 1; }
     }
     // Partnership samples: did that partnership (same wicket count) get to 50?
     // Re-walk to find the best partnership reached in each wicket-count segment.
@@ -88,7 +97,8 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
     }
     for (const x of pairsP) {
       partnership50[x.p][1] += 1;
-      if ((best.get(x.w) ?? 0) >= 50) partnership50[x.p][0] += 1;
+      partnership50By[ii][x.p][1] += 1;
+      if ((best.get(x.w) ?? 0) >= 50) { partnership50[x.p][0] += 1; partnership50By[ii][x.p][0] += 1; }
     }
     // Runs added in the next three overs, by wickets down at the window.
     let cumulative = 0;
@@ -99,12 +109,15 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
       const added = (overRuns[k] ?? 0) + (overRuns[k + 1] ?? 0) + (overRuns[k + 2] ?? 0);
       const h = span[k][wicketBucket(wktsAtOverStart[k])];
       h[added] = (h[added] ?? 0) + 1;
+      const hb = spanBy[ii][k][wicketBucket(wktsAtOverStart[k])];
+      hb[added] = (hb[added] ?? 0) + 1;
     }
   }
 }
 
 const fill = (h) => Array.from({ length: Math.max(0, ...Object.keys(h).map(Number)) + 1 }, (_, i) => h[i] ?? 0);
 const outSpan = Object.fromEntries(SPAN_STARTS.map((k) => [k, span[k].map(fill)]));
+const outSpanBy = spanBy.map((s) => Object.fromEntries(SPAN_STARTS.map((k) => [k, s[k].map(fill)])));
 writeFileSync('src/data/ipl-toss.json', JSON.stringify(toss) + '\n');
-writeFileSync('src/data/ipl-milestones.json', JSON.stringify({ matches, batter50, partnership50, span: outSpan }) + '\n');
+writeFileSync('src/data/ipl-milestones.json', JSON.stringify({ matches, batter50, partnership50, span: outSpan, batter50By, partnership50By, spanBy: outSpanBy }) + '\n');
 console.log({ matches, toss, b50_30: batter50[30], p50_20: partnership50[20], spans: SPAN_STARTS.map((k) => outSpan[k].map((h) => h.reduce((a, c) => a + c, 0))) });

@@ -11,6 +11,7 @@
 | `captain-model.json` | Derived (`scripts/train_captain.py`, pandas and scikit-learn): a logistic regression for the chasing side's win probability (runs needed, balls left, wickets in hand) and shrunk expected runs per death over for 406 bowlers. Used to judge Captain's Call. About 27 KB. |
 | `simulated-reviews.json` | Not derived: the Demo Tour's overlay of 4 simulated reviews, pinned to real balls of this match and always agreeing with them. Never changes the log. |
 | `ipl-next-over.json` | Derived: for the same 47,028 full overs, how many conceded each total number of runs, how many had a wicket, and how many had a four or six off the bat. Used to price Next Over Call. About 0.5 KB. |
+| `ipl-context-odds.json` | Derived (`scripts/build-context-odds.mjs`): the same over counts split into 18 buckets by phase, wickets fallen and innings, with a fallback to a wider bucket below 200 overs. Used to price Next Over Call. About 4 KB. |
 
 ## Source and licence
 

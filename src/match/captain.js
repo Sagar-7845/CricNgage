@@ -4,7 +4,7 @@
 // win probability in the second. It judges the decision, not the luck. Pure. Points only.
 import { shortName } from './cricsheet.js';
 import { inningsTeams } from './drs.js';
-import { overOutcome } from './overCall.js';
+import { overOutcome, verdictView as callsVerdictView } from './overCall.js';
 
 export const CAPTAIN_SECONDS = 30;
 export const MAX_OVERS_EACH = 4;
@@ -275,5 +275,26 @@ export function verdictView(h) {
     anyWon: h.beat,
     totalLabel: "Captain's Call",
     notes: ['Model trained on past IPL matches', 'Judged on the decision, not the luck of the over'],
+  };
+}
+
+/**
+ * Captain's Call and Next Over Call settle on the same over: one verdict pop-up with both
+ * results. They are still two entries (two ledger records); only the pop-up is shared.
+ * @param h a Captain's Call history entry   @param c the Next Over Call history entry for the same over
+ * @param tally optional { [category]: { right, total } } for the room
+ */
+export function deathVerdict(h, c, tally = null) {
+  const cap = verdictView(h);
+  const over = callsVerdictView(c, tally);
+  return {
+    id: `death-${h.id}`,
+    title: `Death over ${h.completed + 1}`,
+    subtitle: `${cap.subtitle}. ${over.subtitle}`,
+    rows: [...cap.rows, ...over.rows],
+    total: cap.total + over.total,
+    anyWon: cap.anyWon || over.anyWon,
+    totalLabel: 'Death over',
+    notes: cap.notes,
   };
 }

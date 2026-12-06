@@ -8,9 +8,25 @@ import { loadIdentity, saveIdentity } from './rooms/identity.js';
 import { loadRoomMemory, saveRoomMemory } from './rooms/preferences.js';
 import { createRoom, joinRoom } from './rooms/roomApi.js';
 import { useRoom } from './rooms/useRoom.js';
+import { useDemoRoom } from './demo/useDemoRoom.js';
 import matchJson from './data/ipl-1529276.json';
 
 const TEAMS = matchJson.info.teams;
+
+/** The Demo Tour: a solo reviewer inside a simulated room with four bot fans, entirely local. */
+function DemoApp({ onExit, onRestart, onInvite }) {
+  const [team] = useState(() => matchJson.info.teams[1]);
+  const room = useDemoRoom({ team });
+  const demo = useMemo(
+    () => ({
+      onExit,
+      onRestart,
+      invite: { available: roomsConfigured, create: async () => onInvite.create(), open: (code) => onInvite.open(code) },
+    }),
+    [onExit, onRestart, onInvite],
+  );
+  return <MatchApp session={room} demo={demo} />;
+}
 
 /** A room you are in: connects, then hands the shared feed and room to the match companion. */
 function RoomApp({ code, identity, team, onLeave }) {
@@ -110,6 +126,17 @@ export default function App() {
     }
   }
 
+  const inviteApi = {
+    create: async () => {
+      const next = identity ?? { id: loadIdentity().id, nickname: 'Host' };
+      return createRoom(getRoomsDb(), next, matchJson.info.teams[1]);
+    },
+    open: (code) => {
+      saveRoomMemory(code, matchJson.info.teams[1]);
+      setFlow({ name: 'room', code, team: matchJson.info.teams[1] });
+    },
+  };
+
   const rooms = {
     available,
     onCreate: () => setFlow({ name: 'profile', intent: 'create' }),
@@ -121,8 +148,14 @@ export default function App() {
     return <HomeScreen onLive={() => setFlow({ name: 'solo' })} onDemo={() => setFlow({ name: 'demo', run: 0 })} />;
   }
   if (flow.name === 'demo') {
-    const demo = { onExit: () => setFlow({ name: 'home' }), onRestart: () => setFlow((f) => ({ name: 'demo', run: f.run + 1 })) };
-    return <MatchApp key={`demo-${flow.run}`} demo={demo} />;
+    return (
+      <DemoApp
+        key={`demo-${flow.run}`}
+        onExit={() => setFlow({ name: 'home' })}
+        onRestart={() => setFlow((f) => ({ name: 'demo', run: f.run + 1 }))}
+        onInvite={inviteApi}
+      />
+    );
   }
   if (flow.name === 'profile') {
     if (!available) {

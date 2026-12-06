@@ -3,7 +3,7 @@
 import matchJson from '../data/ipl-1529276.json';
 import history from '../data/ipl-1529276-head-to-head.json';
 import overHistogram from '../data/ipl-overs.json';
-import overOutcomes from '../data/ipl-next-over.json';
+import overOutcomes from '../data/ipl-context-odds.json'; // context-aware Next Over Call odds (see scripts/build-context-odds.mjs)
 import milestoneData from '../data/ipl-milestones.json';
 import tossData from '../data/ipl-toss.json';
 import captainModel from '../data/captain-model.json';

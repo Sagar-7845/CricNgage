@@ -16,6 +16,14 @@ export const clampChance = (p) => Math.min(MAX_P, Math.max(MIN_P, p));
 export const milestonePoints = (p) => Math.round(BASE_POINTS / clampChance(p));
 const ratio = ([hit, total] = [0, 0]) => (hit + 1) / (total + 2); // lightly smoothed
 
+/** A bucket with fewer samples than this is too thin: the innings-specific chance falls back to the all-innings one. */
+export const MIN_SAMPLES = 200;
+const inningsIdx = (innings) => (innings === 2 ? 1 : 0);
+const ratioFor = (by, all, innings, key) => {
+  const own = by?.[inningsIdx(innings)]?.[key];
+  return ratio(own && own[1] >= MIN_SAMPLES ? own : all?.[key]);
+};
+
 /** The innings as it stands in the log: score, wickets, partnership and who is at the crease. */
 export function inningsState(events, innings) {
   const s = { innings, runs: 0, wickets: 0, legalBalls: 0, partnership: 0, scores: new Map(), out: new Set(), last: null, team: null, ended: false };
@@ -43,8 +51,10 @@ export function inningsState(events, innings) {
 const wicketBucket = (w) => (w <= 1 ? 0 : w <= 3 ? 1 : 2);
 
 /** Chance that a team with `wickets` down after `completed` overs adds at least `need` in the next 3 overs. */
-export function totalChance(data, completed, wickets, need) {
-  const hist = data.span?.[completed]?.[wicketBucket(wickets)];
+export function totalChance(data, completed, wickets, need, innings = null) {
+  const own = innings ? data.spanBy?.[inningsIdx(innings)]?.[completed]?.[wicketBucket(wickets)] : null;
+  const ownTotal = own ? own.reduce((a, c) => a + c, 0) : 0;
+  const hist = ownTotal >= MIN_SAMPLES ? own : data.span?.[completed]?.[wicketBucket(wickets)];
   if (!hist) return 0.5;
   let all = 0;
   let enough = 0;
@@ -69,7 +79,7 @@ export function generateCalls(events, innings, completed, data) {
   let target = Math.ceil((st.runs + 1) / 10) * 10;
   let bestGap = Infinity;
   for (let n = target; n <= st.runs + 80; n += 10) {
-    const gap = Math.abs(totalChance(data, completed, st.wickets, n - st.runs) - 0.5);
+    const gap = Math.abs(totalChance(data, completed, st.wickets, n - st.runs, innings) - 0.5);
     if (gap < bestGap) {
       bestGap = gap;
       target = n;
@@ -79,7 +89,7 @@ export function generateCalls(events, innings, completed, data) {
     id: `t-${innings}-${completed}-${n}`,
     kind: 'total',
     text: `${st.team} reach ${n} by the end of over ${spanEnd}`,
-    chance: totalChance(data, completed, st.wickets, n - st.runs),
+    chance: totalChance(data, completed, st.wickets, n - st.runs, innings),
     settle: { kind: 'total', n, endOver: spanEnd - 1, from },
   });
   calls.push(totalCall(target));
@@ -92,7 +102,7 @@ export function generateCalls(events, innings, completed, data) {
       id: `b-${innings}-${near.name}`,
       kind: 'batter',
       text: `${near.name} (${near.runs}) reaches 50`,
-      chance: ratio(data.batter50?.[near.runs]),
+      chance: ratioFor(data.batter50By, data.batter50, innings, near.runs),
       settle: { kind: 'batter', name: near.name, from },
     });
   }
@@ -103,7 +113,7 @@ export function generateCalls(events, innings, completed, data) {
       id: `p-${innings}-${st.wickets}`,
       kind: 'partnership',
       text: `The partnership (${st.partnership}) reaches 50 before a wicket`,
-      chance: ratio(data.partnership50?.[st.partnership]),
+      chance: ratioFor(data.partnership50By, data.partnership50, innings, st.partnership),
       settle: { kind: 'partnership', wickets: st.wickets, runs: st.partnership, from },
     });
   }

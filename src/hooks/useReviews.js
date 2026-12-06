@@ -163,7 +163,7 @@ export function useReviews({ feed, feedEvents, status, session, simulated, overl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reviews, cur]);
 
-  const fan = session && !simulated && !reportedByFeed && !fanStarted && lastBall && !cur && !status.finished
+  const fan = session && !session.demo && !simulated && !reportedByFeed && !fanStarted && lastBall && !cur && !status.finished
     ? { tapped: tappedByMe, taps: tapTimes.length, onTap: () => session.reviewApi.tap(ballKey), label: lastBall.label }
     : null;
 

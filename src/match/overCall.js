@@ -11,16 +11,34 @@ export const WINDOW_SECONDS = 30;
 export const POINTS_BASE = 10;
 export const RECENT_LIMIT = 8;
 
-/** The three questions and their options. `id` is what a call stores. */
-export const CATEGORIES = [
+/**
+ * The run bands. Overs 1 to 15 use three bands; the death overs (16 to 20), where scores run
+ * higher, use four, shown as a 2 by 2 grid. `id` is what a call stores.
+ */
+export const RUN_BANDS = {
+  early: [
+    { id: 'low', label: '0 to 5', min: 0, max: 5 },
+    { id: 'mid', label: '6 to 9', min: 6, max: 9 },
+    { id: 'high', label: '10 or more', min: 10, max: Infinity },
+  ],
+  death: [
+    { id: 'u10', label: 'Under 10', min: 0, max: 9 },
+    { id: 'b10', label: '10 to 14', min: 10, max: 14 },
+    { id: 'b15', label: '15 to 19', min: 15, max: 19 },
+    { id: 'b20', label: '20 or more', min: 20, max: Infinity },
+  ],
+};
+export const DEATH_FROM_OVER = 16; // over numbers from 1
+
+/** Which bands apply to the over about to be bowled (`over0` counts from 0, so over 16 is 15). */
+export const bandKind = (over0) => (over0 >= DEATH_FROM_OVER - 1 ? 'death' : 'early');
+
+/** The three questions and their options for a band kind. */
+export const categoriesFor = (kind = 'early') => [
   {
     id: 'runs',
     title: 'Runs in the over',
-    options: [
-      { id: 'low', label: '0 to 5', min: 0, max: 5 },
-      { id: 'mid', label: '6 to 9', min: 6, max: 9 },
-      { id: 'high', label: '10 or more', min: 10, max: Infinity },
-    ],
+    options: RUN_BANDS[kind],
   },
   {
     id: 'wicket',
@@ -40,27 +58,49 @@ export const CATEGORIES = [
   },
 ];
 
-const category = (id) => CATEGORIES.find((c) => c.id === id);
-export const optionLabel = (cat, choice) => category(cat).options.find((o) => o.id === choice).label;
+/** The early-over questions (kept for callers that do not care about the phase). */
+export const CATEGORIES = categoriesFor('early');
+
+const category = (id, kind = 'early') => categoriesFor(kind).find((c) => c.id === id);
+export const optionLabel = (cat, choice, kind = 'early') => category(cat, kind).options.find((o) => o.id === choice).label;
+
+// ----- context: phase, wickets fallen and innings -----
+
+const phaseIdx = (over0) => (over0 < 6 ? 0 : over0 < 15 ? 1 : 2);
+const wicketIdx = (w) => (w <= 2 ? 0 : w <= 5 ? 1 : 2);
+
+/** The bucket key in data/ipl-context-odds.json for an over about to be bowled. */
+export const contextKey = ({ over = 0, wickets = 0, innings = 1 } = {}) => `${phaseIdx(over)}-${wicketIdx(wickets)}-${innings === 2 ? 1 : 0}`;
+
+/** Wickets that have fallen in an innings so far: the context for the next over's odds. */
+export function overContext(events, innings, nextOver0) {
+  let wickets = 0;
+  for (const e of events) if (e.type === 'ball' && e.innings === innings) wickets += e.wickets.filter((w) => isWicketKind(w.kind)).length;
+  return { over: nextOver0, wickets, innings };
+}
 
 /**
- * Probability of every option, from the shipped per-over counts (data/ipl-next-over.json).
+ * Probability of every option. With the context-aware data (data/ipl-context-odds.json) the
+ * counts come from the bucket for the over's phase, wickets fallen and innings (`ctx`); the
+ * older single table (data/ipl-next-over.json) still works and ignores `ctx`.
  * @returns {{ runs: Record<string, number>, wicket: Record<string, number>, boundary: Record<string, number> }}
  */
-export function probabilities(data) {
-  const total = data.overs;
+export function probabilities(data, ctx = {}) {
+  const kind = bandKind(ctx.over ?? 0);
+  const bucket = data.buckets ? data.buckets[contextKey(ctx)] : data;
+  const total = bucket.overs;
   const runs = {};
-  for (const o of category('runs').options) {
+  for (const o of RUN_BANDS[kind]) {
     let n = 0;
-    data.runs.forEach((count, r) => {
+    bucket.runs.forEach((count, r) => {
       if (r >= o.min && r <= o.max) n += count;
     });
     runs[o.id] = n / total;
   }
   return {
     runs,
-    wicket: { yes: data.wicket / total, no: 1 - data.wicket / total },
-    boundary: { yes: data.boundary / total, no: 1 - data.boundary / total },
+    wicket: { yes: bucket.wicket / total, no: 1 - bucket.wicket / total },
+    boundary: { yes: bucket.boundary / total, no: 1 - bucket.boundary / total },
   };
 }
 
@@ -93,15 +133,15 @@ export function overOutcome(events, innings, over) {
   return { started, finished, runs, legalBalls: legal, wicket, boundary };
 }
 
-const bandFor = (runs) => category('runs').options.find((o) => runs >= o.min && runs <= o.max).id;
+const bandFor = (runs, kind = 'early') => RUN_BANDS[kind].find((o) => runs >= o.min && runs <= o.max).id;
 
 /** The right answer for each category given a finished over's outcome. */
-export function answers(outcome) {
-  return { runs: bandFor(outcome.runs), wicket: outcome.wicket ? 'yes' : 'no', boundary: outcome.boundary ? 'yes' : 'no' };
+export function answers(outcome, kind = 'early') {
+  return { runs: bandFor(outcome.runs, kind), wicket: outcome.wicket ? 'yes' : 'no', boundary: outcome.boundary ? 'yes' : 'no' };
 }
 
-function verdictText(cat, choice, correct, outcome) {
-  const label = optionLabel(cat, choice);
+function verdictText(cat, choice, correct, outcome, kind = 'early') {
+  const label = optionLabel(cat, choice, kind);
   const fact =
     cat === 'runs'
       ? `the over went for ${outcome.runs}`
@@ -115,17 +155,17 @@ function verdictText(cat, choice, correct, outcome) {
  * Settle locked calls against a finished over.
  * @returns {{ verdicts: Array, points: number }} one verdict per call made; points from correct ones only
  */
-export function settleCalls(calls, outcome, probs) {
+export function settleCalls(calls, outcome, probs, kind = 'early') {
   const right = answers(outcome);
   const verdicts = [];
   let points = 0;
-  for (const cat of CATEGORIES) {
+  for (const cat of categoriesFor(kind)) {
     const choice = calls[cat.id];
     if (!choice) continue;
     const correct = choice === right[cat.id];
     const pts = correct ? callPoints(probs[cat.id][choice]) : 0;
     points += pts;
-    verdicts.push({ category: cat.id, choice, label: optionLabel(cat.id, choice), correct, points: pts, text: verdictText(cat.id, choice, correct, outcome) });
+    verdicts.push({ category: cat.id, choice, label: optionLabel(cat.id, choice, kind), correct, points: pts, text: verdictText(cat.id, choice, correct, outcome, kind) });
   }
   return { verdicts, points };
 }
@@ -133,11 +173,11 @@ export function settleCalls(calls, outcome, probs) {
 export const callCount = (calls) => Object.keys(calls).length;
 
 /** A set of calls as display rows: question, chosen option, its probability and the points it would pay. */
-export function callSummary(calls, probs) {
-  return CATEGORIES.filter((c) => calls[c.id]).map((c) => ({
+export function callSummary(calls, probs, kind = 'early') {
+  return categoriesFor(kind).filter((c) => calls[c.id]).map((c) => ({
     category: c.id,
     title: c.title,
-    label: optionLabel(c.id, calls[c.id]),
+    label: optionLabel(c.id, calls[c.id], kind),
     probability: probs[c.id][calls[c.id]],
     points: callPoints(probs[c.id][calls[c.id]]),
   }));
@@ -148,11 +188,11 @@ export function callSummary(calls, probs) {
  * Counts only the people who called that question.
  * @returns {Record<string, { right: number, total: number }>}
  */
-export function tallyCalls(calls = {}, outcome) {
-  const right = answers(outcome);
-  const tally = Object.fromEntries(CATEGORIES.map((c) => [c.id, { right: 0, total: 0 }]));
+export function tallyCalls(calls = {}, outcome, kind = 'early') {
+  const right = answers(outcome, kind);
+  const tally = Object.fromEntries(categoriesFor(kind).map((c) => [c.id, { right: 0, total: 0 }]));
   for (const mine of Object.values(calls)) {
-    for (const cat of CATEGORIES) {
+    for (const cat of categoriesFor(kind)) {
       if (!mine?.[cat.id]) continue;
       tally[cat.id].total += 1;
       if (mine[cat.id] === right[cat.id]) tally[cat.id].right += 1;
@@ -182,7 +222,7 @@ const idFor = (innings, over) => `${innings}-${over}`;
 function lock(state) {
   const w = state.window;
   if (!w) return state;
-  const pending = callCount(w.calls) > 0 ? [...state.pending, { id: w.id, innings: w.innings, over: w.over, calls: w.calls }] : state.pending;
+  const pending = callCount(w.calls) > 0 ? [...state.pending, { id: w.id, innings: w.innings, over: w.over, calls: w.calls, kind: w.kind, probs: w.probs }] : state.pending;
   return { ...state, window: null, pending };
 }
 
@@ -196,17 +236,25 @@ function settlePending(state, events, probs, only) {
       stillPending.push(p);
       continue;
     }
-    const s = settleCalls(p.calls, outcome, probs);
+    const s = settleCalls(p.calls, outcome, p.probs ?? probs, p.kind ?? 'early');
     total += s.points;
-    history = [{ id: p.id, innings: p.innings, over: p.over, runs: outcome.runs, verdicts: s.verdicts, points: s.points }, ...history].slice(0, RECENT_LIMIT);
+    history = [{ id: p.id, innings: p.innings, over: p.over, runs: outcome.runs, verdicts: s.verdicts, points: s.points, kind: p.kind ?? 'early' }, ...history].slice(0, RECENT_LIMIT);
   }
   return { ...state, pending: stillPending, history, total };
+}
+
+/** A new window for the over after `e`. Its odds come from the context: phase, wickets so far and innings. */
+function openWindow(e, upTo, probs, now) {
+  const over = e.over + 1;
+  const ctx = overContext(upTo, e.innings, over);
+  const kind = bandKind(over);
+  return { id: idFor(e.innings, over), innings: e.innings, over, openedAt: now, seconds: WINDOW_SECONDS, calls: {}, kind, probs: typeof probs === 'function' ? probs(ctx) : probs };
 }
 
 /**
  * Advance the call engine over every event not yet seen.
  * @param {object} state from createCallState
- * @param {{ events: Array, probs: object, now: number, maxOvers: number, blocked: boolean, fresh?: boolean }} input
+ * @param {{ events: Array, probs: object | ((ctx) => object), now: number, maxOvers: number, blocked: boolean, fresh?: boolean }} input
  *   `blocked`: a duel is in progress, so no window opens (a prompt shows instead)
  *   `now`: when the over ended (a room passes the shared replay time so every phone agrees)
  *   `fresh` false: that moment is already past (someone joining late), so no window opens
@@ -237,7 +285,7 @@ export function stepCalls(state, { events, probs, now, maxOvers, blocked, fresh 
             ? s
             : blocked
             ? { ...s, skipped: { id: idFor(e.innings, e.over + 1), innings: e.innings, over: e.over + 1 } }
-            : { ...s, skipped: null, window: { id: idFor(e.innings, e.over + 1), innings: e.innings, over: e.over + 1, openedAt: now, seconds: WINDOW_SECONDS, calls: {} } };
+            : { ...s, skipped: null, window: openWindow(e, events.slice(0, i + 1), probs, now) };
         }
       }
     }
