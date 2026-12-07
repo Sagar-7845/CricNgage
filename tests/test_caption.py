@@ -131,6 +131,7 @@ class ModelChoice(unittest.TestCase):
 
         now = [1000.0]
         self.assertEqual(caption.pick_model("k", {}, opener, lambda: now[0])[:2], ("gemini-3-flash", "auto"))
+        self.assertEqual(caption.pick_models("k", {}, opener, lambda: now[0])[0], ["gemini-3-flash", "gemini-2.5-flash"])
         self.assertEqual(caption.pick_model("k", {}, opener, lambda: now[0] + 60)[:2], ("gemini-3-flash", "auto"))
         self.assertEqual(len(urls), 1)
         self.assertTrue(urls[0].endswith("/models?pageSize=1000"))
@@ -160,7 +161,61 @@ class ModelChoice(unittest.TestCase):
 
         r = caption.caption_batch({"match": "A v B", "moments": [SIX]}, env={"GEMINI_API_KEY": "k"}, opener=opener)
         self.assertEqual(r["status"], 404)
-        self.assertIsNone(caption._model_cache["model"])
+        self.assertIsNone(caption._model_cache["models"])
+
+
+class BusyModels(unittest.TestCase):
+    def setUp(self):
+        caption.forget_model()
+
+    def opener(self, busy):
+        calls = []
+
+        def opener(req, timeout=None):
+            calls.append(req.full_url)
+            if req.full_url.endswith("pageSize=1000"):
+                return FakeResponse(models_reply(["gemini-3.8-flash", "gemini-3-flash", "gemini-2.5-flash"]))
+            if any(f"/{m}:" in req.full_url for m in busy):
+                raise http_error(503, "This model is currently experiencing high demand.")
+            return gemini_reply({"six-12": "Samson sends Bumrah into the stands!"})(req, timeout)
+
+        return opener, calls
+
+    def test_a_busy_newest_model_falls_back_to_the_next_one(self):
+        opener, calls = self.opener(["gemini-3.8-flash"])
+        r = caption.caption_batch({"match": "A v B", "moments": [SIX]}, env={"GEMINI_API_KEY": "k"}, opener=opener)
+        self.assertEqual(r["source"], "ai")
+        self.assertEqual(r["model"], "gemini-3-flash")
+        self.assertEqual([t["status"] for t in r["tried"]], [503, 200])
+
+    def test_a_busy_model_is_skipped_on_the_next_request(self):
+        opener, calls = self.opener(["gemini-3.8-flash"])
+        caption.caption_batch({"match": "A v B", "moments": [SIX]}, env={"GEMINI_API_KEY": "k"}, opener=opener)
+        n = len(calls)
+        r = caption.caption_batch({"match": "A v B", "moments": [SIX]}, env={"GEMINI_API_KEY": "k"}, opener=opener)
+        self.assertEqual(len(calls) - n, 1)  # straight to the model that worked: no list, no busy retry
+        self.assertEqual(r["model"], "gemini-3-flash")
+
+    def test_all_busy_gives_up_with_the_last_status(self):
+        opener, _ = self.opener(["gemini-3.8-flash", "gemini-3-flash", "gemini-2.5-flash"])
+        r = caption.caption_batch({"match": "A v B", "moments": [SIX]}, env={"GEMINI_API_KEY": "k"}, opener=opener)
+        self.assertEqual((r["source"], r["status"]), ("fallback", 503))
+        self.assertEqual(len(r["tried"]), 3)
+
+    def test_a_bad_key_does_not_try_other_models(self):
+        def opener(req, timeout=None):
+            if req.full_url.endswith("pageSize=1000"):
+                return FakeResponse(models_reply(["gemini-3-flash", "gemini-2.5-flash"]))
+            raise http_error(403, "API key not valid")
+        r = caption.caption_batch({"match": "A v B", "moments": [SIX]}, env={"GEMINI_API_KEY": "k"}, opener=opener)
+        self.assertEqual(len(r["tried"]), 1)
+        self.assertEqual(r["status"], 403)
+
+    def test_a_forced_model_is_the_only_one_tried(self):
+        opener, calls = self.opener(["gemini-x"])
+        r = caption.caption_batch({"match": "A v B", "moments": [SIX]}, env={"GEMINI_API_KEY": "k", "GEMINI_MODEL": "gemini-x"}, opener=opener)
+        self.assertEqual(len(r["tried"]), 1)
+        self.assertEqual(r["status"], 503)
 
 
 class ProbeDetail(unittest.TestCase):

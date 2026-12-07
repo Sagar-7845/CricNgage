@@ -7,8 +7,10 @@ GET  /api/caption?probe=1    -> also makes one tiny live Gemini call and says wh
                                 with the model used, the HTTP status and Google's error message
                                 (the key is never included)
 
-Model: GEMINI_MODEL if set; otherwise the newest "flash" model that the key can see and that
-supports generateContent (from the ListModels endpoint, remembered for 6 hours per warm instance).
+Model: GEMINI_MODEL if set; otherwise the flash models the key can see that support generateContent
+(from the ListModels endpoint, remembered for 6 hours per warm instance), newest first. If one is busy
+(503, 429, 5xx) or missing (404) the next is tried inside the same 3.5 second budget, and a busy model
+is skipped for 5 minutes.
 
 The Gemini key is read from the GEMINI_API_KEY environment variable on the server only. All
 moments of one catch-up arrive in ONE request. The Gemini call times out after 3.5 seconds; on any
@@ -36,7 +38,7 @@ BASE = "https://generativelanguage.googleapis.com/v1beta"
 ENDPOINT = BASE + "/models/{model}:generateContent"
 LIST_ENDPOINT = BASE + "/models?pageSize=1000"
 MODEL_TTL = 6 * 60 * 60
-_model_cache = {"model": None, "at": 0.0}
+_model_cache = {"models": None, "at": 0.0}
 
 # The only fields a moment may carry. Anything else is dropped.
 ALLOWED = ("id", "k", "ball", "inn", "score", "need", "batter", "bowler", "how", "made", "runs", "wickets",
@@ -158,18 +160,22 @@ def rank_model(name):
     return (version, not unstable, "lite" not in name)
 
 
-def choose_model(models):
-    """The newest flash model that supports generateContent, from a ListModels reply. None if there is none."""
-    best = None
+def choose_models(models):
+    """Every flash model that supports generateContent, best first (newest, then stable, then full)."""
+    names = []
     for m in models:
         name = str(m.get("name", "")).split("/")[-1]
-        if "flash" not in name or any(w in name for w in _NOT_TEXT):
+        if "flash" not in name or any(w in name for w in _NOT_TEXT) or name in names:
             continue
-        if "generateContent" not in (m.get("supportedGenerationMethods") or []):
-            continue
-        if best is None or rank_model(name) > rank_model(best):
-            best = name
-    return best
+        if "generateContent" in (m.get("supportedGenerationMethods") or []):
+            names.append(name)
+    return sorted(names, key=rank_model, reverse=True)
+
+
+def choose_model(models):
+    """The single best flash model, or None."""
+    ranked = choose_models(models)
+    return ranked[0] if ranked else None
 
 
 def list_models(key, opener=urllib.request.urlopen, timeout=GEMINI_TIMEOUT):
@@ -181,25 +187,47 @@ def list_models(key, opener=urllib.request.urlopen, timeout=GEMINI_TIMEOUT):
         raise explain(exc, key)
 
 
-def pick_model(key, env, opener=urllib.request.urlopen, now=time.time):
-    """-> (model, source, note). GEMINI_MODEL wins; else the cached or freshly listed newest flash model."""
+# Models that answered "busy" are skipped for a few minutes, so a spike in demand on the newest
+# model does not slow every request down.
+COOLDOWN = 5 * 60
+BUSY = (429, 500, 502, 503, 504)
+_cooling = {}
+
+
+def pick_models(key, env, opener=urllib.request.urlopen, now=time.time):
+    """-> (models to try in order, source, note). GEMINI_MODEL wins (and is the only one tried);
+    otherwise the cached or freshly listed flash models, best first, with busy ones moved to the back."""
     forced = env.get("GEMINI_MODEL", "").strip()
     if forced:
-        return forced, "env", None
-    if _model_cache["model"] and now() - _model_cache["at"] < MODEL_TTL:
-        return _model_cache["model"], "auto", None
-    try:
-        chosen = choose_model(list_models(key, opener))
-    except GeminiError as err:
-        return DEFAULT_MODEL, "default", f"model list failed: {err.status} {err.message}"
-    if not chosen:
-        return DEFAULT_MODEL, "default", "no flash model with generateContent found"
-    _model_cache.update(model=chosen, at=now())
-    return chosen, "auto", None
+        return [forced], "env", None
+    note = None
+    if _model_cache["models"] and now() - _model_cache["at"] < MODEL_TTL:
+        ranked, source = _model_cache["models"], "auto"
+    else:
+        try:
+            ranked = choose_models(list_models(key, opener))
+        except GeminiError as err:
+            ranked, note = [], f"model list failed: {err.status} {err.message}"
+        if ranked:
+            _model_cache.update(models=ranked, at=now())
+            source = "auto"
+        else:
+            note = note or "no flash model with generateContent found"
+            ranked, source = [DEFAULT_MODEL], "default"
+    ready = [m for m in ranked if _cooling.get(m, 0) <= now()]
+    cooling = [m for m in ranked if m not in ready]
+    return ready + cooling, source, note
+
+
+def pick_model(key, env, opener=urllib.request.urlopen, now=time.time):
+    """The first model pick_models would try: (model, source, note)."""
+    models, source, note = pick_models(key, env, opener, now)
+    return models[0], source, note
 
 
 def forget_model():
-    _model_cache.update(model=None, at=0.0)
+    _model_cache.update(models=None, at=0.0)
+    _cooling.clear()
 
 
 def call_gemini(match, moments, key, model, opener=urllib.request.urlopen, timeout=GEMINI_TIMEOUT):
@@ -231,24 +259,49 @@ def call_gemini(match, moments, key, model, opener=urllib.request.urlopen, timeo
     return parsed
 
 
-def caption_batch(payload, env=None, opener=urllib.request.urlopen):
-    """The whole job: sanitize, pick a model, ask Gemini once, keep only captions that pass the checks.
-    The result also carries `model`, `status` and `error` for the probe; the POST handler leaves them out."""
+def caption_batch(payload, env=None, opener=urllib.request.urlopen, clock=time.monotonic):
+    """The whole job: sanitize, pick models, ask Gemini once, keep only captions that pass the checks.
+    If a model is busy (503, 429, 5xx) or gone (404), the next best flash model is tried, all within
+    one 3.5 second budget. The result also carries `model`, `status`, `error` and `tried` for the probe;
+    the POST handler leaves them out."""
     env = os.environ if env is None else env
     match, moments = sanitize(payload)
     key = env.get("GEMINI_API_KEY", "").strip()
     if not key:
         return {"captions": {}, "source": "fallback", "reason": "not-configured"}
-    model, model_source, note = pick_model(key, env, opener)
-    try:
-        reply = call_gemini(match, moments, key, model, opener)
-    except GeminiError as err:
-        if err.status == 404 and model_source == "auto":
-            forget_model()  # the remembered model is gone: choose again next time
-        return {"captions": {}, "source": "fallback", "reason": "HTTPError" if err.status else "NetworkError", "model": model, "model_source": model_source, "status": err.status, "error": err.message, "note": note}
+    models, source, note = pick_models(key, env, opener)
+    deadline = clock() + GEMINI_TIMEOUT
+    tried = []
+    reply = None
+    last = None
+    model = models[0]
+    for i, model in enumerate(models[:3]):
+        left = deadline - clock()
+        if left < 0.4:
+            break
+        # leave time for a second try when a first one hangs
+        timeout = left if i == len(models[:3]) - 1 else min(left, 2.2)
+        try:
+            reply = call_gemini(match, moments, key, model, opener, timeout)
+            tried.append({"model": model, "status": 200})
+            break
+        except GeminiError as err:
+            last = err
+            tried.append({"model": model, "status": err.status, "error": err.message})
+            if err.status in BUSY:
+                _cooling[model] = time.time() + COOLDOWN
+            elif err.status == 404 and source == "auto":
+                _model_cache.update(models=None, at=0.0)  # the list changed: look again next time
+            elif err.status not in (None, 200):
+                break  # a bad key or request will fail the same way on every model
+    if reply is None:
+        out = {"captions": {}, "source": "fallback", "reason": "HTTPError" if last and last.status else "NetworkError", "model": model, "model_source": source, "tried": tried, "note": note}
+        if last:
+            out["status"], out["error"] = last.status, last.message
+        return out
     by_id = {m["id"]: m for m in moments}
     captions = {i: c.strip() for i, c in reply.items() if i in by_id and valid_caption(c, by_id[i])}
-    return {"captions": captions, "source": "ai" if captions else "fallback", "reason": "ok" if captions else "rejected", "model": model, "model_source": model_source, "note": note}
+    return {"captions": captions, "source": "ai" if captions else "fallback", "reason": "ok" if captions else "rejected", "model": model, "model_source": source, "tried": tried, "note": note}
 
 
 class handler(BaseHTTPRequestHandler):  # the name Vercel looks for
@@ -268,7 +321,7 @@ class handler(BaseHTTPRequestHandler):  # the name Vercel looks for
             sample = {"match": "Test", "moments": [{"id": "probe", "k": "six", "batter": "Samson", "bowler": "Bumrah"}]}
             r = caption_batch(sample)
             out["live"] = "ok" if r["source"] == "ai" else "failed"
-            for k in ("reason", "model", "model_source", "status", "error", "note"):
+            for k in ("reason", "model", "model_source", "status", "error", "note", "tried"):
                 if r.get(k) is not None:
                     out[k] = r[k]
         self._send(200, out)
