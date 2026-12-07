@@ -6,6 +6,7 @@ import os
 import sys
 import threading
 import unittest
+import urllib.error
 import urllib.request
 from http.server import HTTPServer
 
@@ -64,7 +65,7 @@ class Batch(unittest.TestCase):
 
     def test_good_reply_is_used_and_bad_ones_dropped(self):
         reply = gemini_reply({"six-12": "Samson sends Bumrah into the stands!", "wicket-30": "Gaikwad out for 99 runs!"})
-        r = caption.caption_batch({"match": "A v B", "moments": [SIX, WK]}, env={"GEMINI_API_KEY": "k"}, opener=reply)
+        r = caption.caption_batch({"match": "A v B", "moments": [SIX, WK]}, env={"GEMINI_API_KEY": "k", "GEMINI_MODEL": "m"}, opener=reply)
         self.assertEqual(r["source"], "ai")
         self.assertIn("six-12", r["captions"])
         self.assertNotIn("wicket-30", r["captions"])  # invented number rejected
@@ -76,7 +77,7 @@ class Batch(unittest.TestCase):
             calls.append((req.full_url, req.headers.get("X-goog-api-key"), timeout))
             return gemini_reply({"six-12": "Samson goes big!"})(req, timeout)
 
-        caption.caption_batch({"match": "A v B", "moments": [SIX, WK]}, env={"GEMINI_API_KEY": "secret"}, opener=opener)
+        caption.caption_batch({"match": "A v B", "moments": [SIX, WK]}, env={"GEMINI_API_KEY": "secret", "GEMINI_MODEL": "m"}, opener=opener)
         self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0][1], "secret")  # sent as a header, never in the URL
         self.assertNotIn("secret", calls[0][0])
@@ -85,10 +86,107 @@ class Batch(unittest.TestCase):
     def test_timeout_and_errors_fall_back(self):
         def slow(req, timeout=None):
             raise TimeoutError("slow")
-        r = caption.caption_batch({"match": "A v B", "moments": [SIX]}, env={"GEMINI_API_KEY": "k"}, opener=slow)
+        r = caption.caption_batch({"match": "A v B", "moments": [SIX]}, env={"GEMINI_API_KEY": "k", "GEMINI_MODEL": "m"}, opener=slow)
         self.assertEqual((r["source"], r["captions"]), ("fallback", {}))
-        r = caption.caption_batch({"match": "A v B", "moments": [SIX]}, env={"GEMINI_API_KEY": "k"}, opener=lambda *a, **k: FakeResponse(b"not json"))
+        r = caption.caption_batch({"match": "A v B", "moments": [SIX]}, env={"GEMINI_API_KEY": "k", "GEMINI_MODEL": "m"}, opener=lambda *a, **k: FakeResponse(b"not json"))
         self.assertEqual(r["source"], "fallback")
+
+
+def models_reply(names, methods=("generateContent",)):
+    body = {"models": [{"name": f"models/{n}", "supportedGenerationMethods": list(methods)} for n in names]}
+    return json.dumps(body).encode()
+
+
+def http_error(code, message):
+    return urllib.error.HTTPError("https://x", code, "err", {}, io.BytesIO(json.dumps({"error": {"code": code, "message": message}}).encode()))
+
+
+class ModelChoice(unittest.TestCase):
+    def setUp(self):
+        caption.forget_model()
+
+    def test_picks_newest_flash_that_can_generate(self):
+        models = [
+            {"name": "models/gemini-2.0-flash", "supportedGenerationMethods": ["generateContent"]},
+            {"name": "models/gemini-2.5-flash", "supportedGenerationMethods": ["generateContent"]},
+            {"name": "models/gemini-3-flash", "supportedGenerationMethods": ["generateContent"]},
+            {"name": "models/gemini-3-flash-preview", "supportedGenerationMethods": ["generateContent"]},
+            {"name": "models/gemini-9-flash-embed", "supportedGenerationMethods": ["embedContent"]},
+            {"name": "models/gemini-2.5-flash-image", "supportedGenerationMethods": ["generateContent"]},
+            {"name": "models/gemini-2.5-pro", "supportedGenerationMethods": ["generateContent"]},
+        ]
+        self.assertEqual(caption.choose_model(models), "gemini-3-flash")  # newest, stable over preview, not image/embedding/pro
+
+    def test_prefers_full_over_lite_and_stable_over_preview_at_the_same_version(self):
+        names = ["gemini-2.5-flash-lite", "gemini-2.5-flash-preview-05-20", "gemini-2.5-flash"]
+        self.assertEqual(caption.choose_model([{"name": f"models/{n}", "supportedGenerationMethods": ["generateContent"]} for n in names]), "gemini-2.5-flash")
+        self.assertIsNone(caption.choose_model([{"name": "models/gemini-2.5-pro", "supportedGenerationMethods": ["generateContent"]}]))
+
+    def test_lists_once_then_remembers(self):
+        urls = []
+
+        def opener(req, timeout=None):
+            urls.append(req.full_url)
+            return FakeResponse(models_reply(["gemini-2.5-flash", "gemini-3-flash"]))
+
+        now = [1000.0]
+        self.assertEqual(caption.pick_model("k", {}, opener, lambda: now[0])[:2], ("gemini-3-flash", "auto"))
+        self.assertEqual(caption.pick_model("k", {}, opener, lambda: now[0] + 60)[:2], ("gemini-3-flash", "auto"))
+        self.assertEqual(len(urls), 1)
+        self.assertTrue(urls[0].endswith("/models?pageSize=1000"))
+        caption.pick_model("k", {}, opener, lambda: now[0] + caption.MODEL_TTL + 1)  # expired: asks again
+        self.assertEqual(len(urls), 2)
+
+    def test_gemini_model_overrides_without_listing(self):
+        def boom(*a, **k):
+            raise AssertionError("must not list models when GEMINI_MODEL is set")
+        self.assertEqual(caption.pick_model("k", {"GEMINI_MODEL": "gemini-x"}, boom), ("gemini-x", "env", None))
+
+    def test_falls_back_to_the_default_when_the_list_fails(self):
+        def denied(req, timeout=None):
+            raise http_error(403, "API key not valid")
+        model, source, note = caption.pick_model("k", {}, denied)
+        self.assertEqual((model, source), (caption.DEFAULT_MODEL, "default"))
+        self.assertIn("403", note)
+
+    def test_a_missing_chosen_model_is_forgotten(self):
+        calls = []
+
+        def opener(req, timeout=None):
+            calls.append(req.full_url)
+            if "generateContent" in req.full_url:
+                raise http_error(404, "models/gemini-3-flash is not found")
+            return FakeResponse(models_reply(["gemini-3-flash"]))
+
+        r = caption.caption_batch({"match": "A v B", "moments": [SIX]}, env={"GEMINI_API_KEY": "k"}, opener=opener)
+        self.assertEqual(r["status"], 404)
+        self.assertIsNone(caption._model_cache["model"])
+
+
+class ProbeDetail(unittest.TestCase):
+    def setUp(self):
+        caption.forget_model()
+
+    def test_reports_status_and_googles_message_but_never_the_key(self):
+        def opener(req, timeout=None):
+            if "generateContent" in req.full_url:
+                raise http_error(400, "API key AIzaSyFAKEFAKEFAKEFAKEFAKEFAKE1234 is not valid. secret123 rejected")
+            return FakeResponse(models_reply(["gemini-2.5-flash"]))
+
+        r = caption.caption_batch({"match": "T", "moments": [SIX]}, env={"GEMINI_API_KEY": "secret123"}, opener=opener)
+        self.assertEqual(r["source"], "fallback")
+        self.assertEqual(r["status"], 400)
+        self.assertEqual(r["model"], "gemini-2.5-flash")
+        self.assertIn("not valid", r["error"])
+        self.assertNotIn("secret123", json.dumps(r))
+        self.assertNotIn("AIza", json.dumps(r))
+
+    def test_network_error_has_no_status(self):
+        def down(req, timeout=None):
+            raise urllib.error.URLError("dns failure")
+        r = caption.caption_batch({"match": "T", "moments": [SIX]}, env={"GEMINI_API_KEY": "k", "GEMINI_MODEL": "m"}, opener=down)
+        self.assertIsNone(r["status"])
+        self.assertIn("dns failure", r["error"])
 
 
 class LocalServer(unittest.TestCase):
