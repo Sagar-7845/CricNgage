@@ -29,6 +29,10 @@ export function SettingsSheet({ open, onClose, model, onResetMemory }) {
             <Switch id="fx-reduce" checked={fx.reduce} onCheckedChange={fx.setReduce} label="Reduce effects" />
             <span className="muted">No backdrop animation, confetti or sound</span>
           </li>
+          <li>
+            <Switch id="fx-low" checked={fx.lowData} onCheckedChange={fx.setLow} label="Low-data mode" />
+            <span className="muted">{fx.lowAuto ? 'On because your connection is slow or saving data. ' : ''}No sound, backdrop, confetti or banners; fewer updates; no AI captions</span>
+          </li>
         </ul>
       </section>
       <section className="settings" aria-labelledby="mem-h">

@@ -1,3 +1,4 @@
+import { useFx } from '../../fx/fx.js';
 import { teamSlug } from '../../match/preferences.js';
 import { initials } from './roles.js';
 
@@ -25,6 +26,7 @@ function RoleIcon({ role }) {
  *  name   the player      team   the team name (colours)      role   bat | ball | allround | gloves | undefined
  */
 export function PlayerAvatar({ name, team, role, size = 40, label = true }) {
+  const lite = useFx().lowData; // Low-data: a plain jersey, no role mark
   const fill = teamFill(team);
   const ink = teamInk(team);
   const trim = teamTrim(team);
@@ -36,7 +38,7 @@ export function PlayerAvatar({ name, team, role, size = 40, label = true }) {
         <path d="M17 5c1 3 3.200 4.500 7 4.500S30 8 31 5" fill="none" stroke={trim} strokeWidth="2" strokeLinecap="round" />
         <text x="24" y="31" textAnchor="middle" fontFamily="var(--font-display)" fontWeight="800" fontSize="15" fill={ink}>{text}</text>
       </svg>
-      {role && (
+      {role && !lite && (
         <span className="avatar__role" style={{ '--role-ink': ink }}>
           <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
             <RoleIcon role={role} />

@@ -432,3 +432,37 @@
 
 /* Focused full screens (duels, results, setup) are a little wider on large screens */
 @media (min-width: 768px) { .app > .screen, .app > main.screen { max-width: 720px; } }
+
+/* ---- connection and update notice (slim strip, never covers a call sheet) ---- */
+.statusbar {
+  position: fixed;
+  top: env(safe-area-inset-top, 0);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3);
+  background: var(--c-surface-raised);
+  color: var(--c-cream);
+  font-size: 0.875rem;
+  border-bottom: 2px solid var(--c-line);
+}
+.statusbar--offline, .statusbar--reconnecting { border-bottom-color: var(--c-leather-text); }
+.statusbar--update { border-bottom-color: var(--c-accent-text); }
+.statusbar--notice, .statusbar--back { border-bottom-color: var(--c-accent-text); }
+.statusbar__btn {
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 6px;
+  background: var(--c-action);
+  color: var(--c-action-ink, #fff);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.statusbar__btn--quiet { background: transparent; color: var(--c-chalk); }

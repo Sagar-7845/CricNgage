@@ -92,7 +92,13 @@ export async function fetchCaptions(matchTitle, moments, { fetchImpl = typeof fe
  * request) the AI's, then a template. `cache` is { read(): Promise<map>, write(map): Promise }.
  * `onAi` receives only the captions the AI wrote, so only those are cached.
  */
-export async function resolveCaptions(matchTitle, moments, { cache = null, ...opts } = {}) {
+export async function resolveCaptions(matchTitle, moments, { cache = null, offline = false, ...opts } = {}) {
+  // Offline or in Low-data mode: no network at all, template captions only.
+  if (offline) {
+    const out = {};
+    for (const m of moments) out[m.id] = clamp(templateCaption(m));
+    return { captions: out, source: 'fallback' };
+  }
   const have = {};
   try {
     Object.assign(have, (await cache?.read?.()) ?? {});

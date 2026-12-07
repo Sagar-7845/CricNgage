@@ -20,3 +20,12 @@ export const BANNER_MS = 1200;
 export function freshBanners(queue, now, maxWait = BANNER_MAX_WAIT_MS) {
   return queue.filter((b) => now - b.at <= maxWait);
 }
+
+// Connection and update notices are a slim strip, not a modal overlay: they never hide a call sheet
+// (a call's timer must stay visible). Only one shows at a time, most urgent first.
+export const STATUS_PRIORITY = Object.freeze(['update', 'offline', 'reconnecting', 'notice', 'back']);
+
+/** @param wanted { update?, offline?, reconnecting?, notice?, back? } booleans  @returns the one notice to show, or null */
+export function pickStatus(wanted) {
+  return STATUS_PRIORITY.find((k) => Boolean(wanted?.[k])) ?? null;
+}

@@ -222,7 +222,7 @@ const idFor = (innings, over) => `${innings}-${over}`;
 function lock(state) {
   const w = state.window;
   if (!w) return state;
-  const pending = callCount(w.calls) > 0 ? [...state.pending, { id: w.id, innings: w.innings, over: w.over, calls: w.calls, kind: w.kind, probs: w.probs }] : state.pending;
+  const pending = callCount(w.calls) > 0 ? [...state.pending, { id: w.id, innings: w.innings, over: w.over, calls: w.calls, kind: w.kind, probs: w.probs, lockAt: w.openedAt + w.seconds * 1000 }] : state.pending;
   return { ...state, window: null, pending };
 }
 

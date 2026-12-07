@@ -6,7 +6,7 @@ import { IconMute, IconSound } from './icons.jsx';
 export function SoundToggle() {
   const fx = useFx();
   const on = fx.soundOn;
-  const label = fx.reduce ? 'Sound is off while Reduce effects is on' : on ? 'Turn crowd sound off' : 'Turn crowd sound on';
+  const label = fx.reduce || fx.lowData ? `Sound is off while ${fx.reduce ? 'Reduce effects' : 'Low-data mode'} is on` : on ? 'Turn crowd sound off' : 'Turn crowd sound on';
   return (
     <button
       type="button"
@@ -14,7 +14,7 @@ export function SoundToggle() {
       aria-pressed={on}
       aria-label={label}
       title={label}
-      disabled={fx.reduce}
+      disabled={fx.reduce || fx.lowData}
       onClick={() => {
         unlockAudio();
         fx.setSound(!fx.sound);

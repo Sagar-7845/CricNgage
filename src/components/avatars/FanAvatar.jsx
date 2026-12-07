@@ -1,11 +1,13 @@
 import { motion } from 'framer-motion';
+import { useFx } from '../../fx/fx.js';
 import { teamFill, teamInk } from './PlayerAvatar.jsx';
 
 /**
  * A simple fan avatar in the team's colour: head, shoulders and a cap. `mood` animates it:
  * 'cheer' raises a bat, 'jump' bounces, 'sad' slumps. Bots and real users share the same figure.
  */
-export function FanAvatar({ team, name = 'Fan', size = 32, mood = 'idle', motionOff = false }) {
+export function FanAvatar({ team, name = 'Fan', size = 32, mood = 'idle', motionOff: off = false }) {
+  const motionOff = off || useFx().lowData; // Low-data: still avatars
   const fill = teamFill(team);
   const ink = teamInk(team);
   const animate = motionOff ? undefined : mood === 'jump' ? { y: [0, -10, 0, -6, 0] } : mood === 'sad' ? { y: [0, 3, 3], rotate: [0, -4, -4] } : undefined;

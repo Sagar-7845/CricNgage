@@ -4,7 +4,7 @@ import { teamCode, teamSlug } from '../../match/preferences.js';
  * The compact score bug pinned to the top on phones and tablets: a broadcast-style strip with the
  * batting team's colour edge, the score, overs, run rate and what is needed.
  */
-export function ScoreBug({ sb, status }) {
+export function ScoreBug({ sb, status, delayed = false }) {
   if (!sb.started) {
     return (
       <p className="bug bug--idle" role="status">
@@ -22,6 +22,7 @@ export function ScoreBug({ sb, status }) {
       <span className="bug__overs">{sb.overs}<small> ov</small></span>
       <span className="bug__rr">RR {sb.runRate.toFixed(1)}</span>
       {sb.need !== null && !sb.inningsEnded && <span className="bug__need">Need {sb.need} off {sb.ballsLeft}</span>}
+      {delayed && <span className="bug__late">Score may be delayed</span>}
     </p>
   );
 }

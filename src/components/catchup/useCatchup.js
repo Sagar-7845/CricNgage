@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_MOMENTS, listMoments, momentsSince, roomMoments, shouldCatchUp, withScores } from '../../match/catchup.js';
 import { resolveCaptions, templateCaption } from '../../match/captions.js';
+import { getFx } from '../../fx/fx.js';
 import { getRoomsDb } from '../../rooms/firebase.js';
 import { captionCache } from '../../rooms/captionCache.js';
 import { MATCH_ID } from '../../rooms/roomApi.js';
@@ -25,7 +26,7 @@ export function useCatchup({ events, info, enabled, autoJoin = true, model, revi
   const roomFor = useCallback(() => roomMoments(latest.current.entries ?? [], latest.current.events, nameOf), [nameOf]);
 
   const load = useCallback((moments) => {
-    resolveCaptions(matchTitle, moments, { cache }).then((r) => setCaptions((c) => ({ ...c, ...r.captions }))).catch(() => {});
+    resolveCaptions(matchTitle, moments, { cache, offline: (typeof navigator !== 'undefined' && navigator.onLine === false) || getFx().lowData }).then((r) => setCaptions((c) => ({ ...c, ...r.captions }))).catch(() => {});
   }, [matchTitle, cache]);
 
   const open = useCallback((since) => {

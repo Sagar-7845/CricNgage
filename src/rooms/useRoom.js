@@ -8,9 +8,13 @@ import { getRoomsDb } from './firebase.js';
 import { groupByTeam, memberList, shouldClaimHost } from './members.js';
 import * as api from './roomApi.js';
 import { aggregate, awardKey } from './scores.js';
+import { getFx } from '../fx/fx.js';
+import { createOutbox, enqueue, expiredNote, flush } from '../net/outbox.js';
+import { setNotice, setRoomConnected } from '../net/netStore.js';
 
 const HOST_GRACE_MS = 4000;
 const CARD_FRESH_MS = 15000;
+const LOW_DATA_SYNC_MS = 60000;
 
 export function useRoom({ code, identity, team }) {
   const db = getRoomsDb();
@@ -22,10 +26,31 @@ export function useRoom({ code, identity, team }) {
   const [feed] = useState(() => createRoomFeed({ serverNow: () => Date.now() + offset.current, write: (s) => api.writeReplay(db, code, s) }));
   const { events } = useMatchFeed(feed);
 
+  // Offline queue: while the link is down, chat, reactions and calls wait here and go out in order.
+  const connected = useRef(true);
+  const outbox = useRef(createOutbox());
+  const submit = useCallback((item) => {
+    if (connected.current) return item.run().catch(() => {});
+    outbox.current = enqueue(outbox.current, item);
+    return Promise.resolve();
+  }, []);
+  const drain = useCallback(async () => {
+    if (outbox.current.length === 0) return;
+    const { rest, expired } = await flush(outbox.current, Date.now());
+    outbox.current = rest;
+    const note = expiredNote(expired);
+    if (note) setNotice(note);
+  }, [feed]);
+
   // Subscribe to the room.
   useEffect(() => {
     const patch = (key) => (value) => setRoom((r) => ({ ...r, [key]: value ?? (key === 'meta' ? null : {}) }));
     const offs = [
+      api.watchConnected(db, (ok) => {
+        connected.current = ok;
+        setRoomConnected(ok);
+        if (ok) drain();
+      }),
       api.watchServerOffset(db, (o) => {
         offset.current = o;
         feed.setReplay(lastReplay.current);
@@ -52,9 +77,10 @@ export function useRoom({ code, identity, team }) {
     api.joinRoom(db, code, identity, team).catch(() => {});
     return () => {
       offs.forEach((off) => (typeof off === 'function' ? off() : null));
+      setRoomConnected(null);
       feed.dispose();
     };
-  }, [db, code, me, identity, team, feed]);
+  }, [db, code, me, identity, team, feed, drain]);
 
   const members = useMemo(() => memberList(room.members, room.presence), [room.members, room.presence]);
   const hostId = room.meta?.hostId ?? null;
@@ -97,17 +123,18 @@ export function useRoom({ code, identity, team }) {
       const rate = checkRate(lastSent.current, Date.now());
       if (!rate.ok) return { ok: false, reason: 'slow', waitMs: rate.waitMs };
       lastSent.current = Date.now();
-      api.sendChat(db, code, {
+      const msg = {
         kind: reaction ? 'reaction' : 'user',
         pid: me,
         nickname: identity.nickname,
         team,
         text: prepared.text,
         label: ballLabel(feed.getSnapshot().events),
-      }).catch(() => {});
+      };
+      submit({ id: `chat-${Date.now()}`, kind: reaction ? 'reaction' : 'chat', run: () => api.sendChat(db, code, msg) });
       return { ok: true };
     },
-    [db, code, me, identity.nickname, team, feed],
+    [db, code, me, identity.nickname, team, feed, submit],
   );
 
   /** Points for this player, once per key, with a small card in the chat. */
@@ -122,13 +149,23 @@ export function useRoom({ code, identity, team }) {
   );
 
   /** A running total under one fixed key (Star Picks): written again as it grows. */
+  const running = useRef({ at: 0, timer: null });
   const setRunningPoints = useCallback(
     (source, ref, points, label) => {
       if (points <= 0) return;
-      api.setAward(db, code, me, awardKey(source, ref, me), { points, source, label, ball: ballLabel(feed.getSnapshot().events), at: feed.serverNow() }).catch(() => {});
+      const write = () => {
+        running.current.at = Date.now();
+        api.setAward(db, code, me, awardKey(source, ref, me), { points, source, label, ball: ballLabel(feed.getSnapshot().events), at: feed.serverNow() }).catch(() => {});
+      };
+      // Low-data: fewer sync updates. The total is written at most once a minute, with the latest value last.
+      const wait = getFx().lowData ? LOW_DATA_SYNC_MS - (Date.now() - running.current.at) : 0;
+      clearTimeout(running.current.timer);
+      if (wait <= 0) write();
+      else running.current.timer = setTimeout(write, wait);
     },
     [db, code, me, feed],
   );
+  useEffect(() => () => clearTimeout(running.current.timer), []);
 
   /** A game card in the chat under a fixed key, so a repeat overwrites itself. */
   const postGameCard = useCallback(
@@ -169,13 +206,18 @@ export function useRoom({ code, identity, team }) {
     /** DRS Call (host only starts a review; everyone commits and reveals their own call). */
     reviewApi: {
       start: (id, meta) => api.startReview(db, code, id, meta).catch(() => {}),
-      commit: (id, hash) => api.commitReviewCall(db, code, id, me, hash).catch(() => {}),
-      clear: (id) => api.clearReviewCall(db, code, id, me).catch(() => {}),
+      commit: (id, hash) => {
+        const started = room.reviews?.[id]?.startedAt;
+        const lockAt = typeof started === 'number' ? started - (feed.serverNow() - Date.now()) + api.REVIEW_MS : null;
+        return submit({ id: `review-${id}`, kind: 'call', lockAt, run: () => api.commitReviewCall(db, code, id, me, hash) });
+      },
+      clear: (id) => submit({ id: `review-clear-${id}`, kind: 'clear', run: () => api.clearReviewCall(db, code, id, me) }),
       reveal: (id, reveal) => api.revealReviewCall(db, code, id, me, reveal),
       tap: (ballKey) => api.tapReview(db, code, ballKey, me).catch(() => {}),
     },
     challenges: room.challenges,
-    writeCalls: (overId, calls) => api.writeCalls(db, code, overId, me, calls).catch(() => {}),
+    /** Your locked calls; queued while offline, and dropped on reconnect if `lockAt` (server ms) has passed. */
+    writeCalls: (overId, calls, lockAt = null) => submit({ id: `call-${overId}`, kind: 'call', lockAt, run: () => api.writeCalls(db, code, overId, me, calls) }),
     challengeApi: {
       newId: () => api.challengeId(db, code),
       propose: (ch) => api.proposeChallenge(db, code, ch),

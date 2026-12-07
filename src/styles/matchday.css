@@ -284,3 +284,8 @@
 .shell--narrow .backing__lead { display: none; }
 .shell--narrow .shell__actions { gap: var(--space-1); }
 .shell--narrow .backing { white-space: nowrap; }
+
+/* ---- Phase 7: delayed score, Low-data indicator ---- */
+.bug__late { font-size: 12px; color: var(--c-leather-text); white-space: nowrap; }
+.bug__late::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: var(--space-1); border-radius: 50%; background: var(--c-leather-text); }
+.lowdata-pill { font-size: 12px; padding: 2px var(--space-2); border: 1px solid var(--c-line); border-radius: 999px; color: var(--c-chalk); white-space: nowrap; }

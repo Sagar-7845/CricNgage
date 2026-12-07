@@ -48,6 +48,7 @@ import { useCrowd } from './components/stadium/useCrowd.js';
 import { MomentumRibbon } from './components/pages/MomentumRibbon.jsx';
 import { momentum } from './match/momentum.js';
 import { tension } from './match/tension.js';
+import { useDelayedFeed } from './hooks/useDelayedFeed.js';
 import { useCatchup } from './components/catchup/useCatchup.js';
 import { CatchUpPrompt } from './components/catchup/CatchUpPrompt.jsx';
 const StoryPlayer = lazy(() => import('./components/catchup/StoryPlayer.jsx').then((m) => ({ default: m.StoryPlayer })));
@@ -199,7 +200,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
     for (const p of calls.pending) {
       if (written.current.has(p.id)) continue;
       written.current.add(p.id);
-      session.writeCalls(p.id, p.calls);
+      session.writeCalls(p.id, p.calls, p.lockAt);
     }
   }, [calls.pending, session]);
   const awardedCalls = useRef(new Set());
@@ -509,6 +510,8 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
     nameOf: memberName,
     matchTitle: feed.info.teams.map(teamCode).join(' v '),
   });
+  // "Score may be delayed", and one Catch-up prompt (not a flood of celebrations) when updates resume in a burst.
+  const scoreDelayed = useDelayedFeed({ eventCount: feedEvents.length, status, enabled: screen.name === 'room' && !demo, onBurst: catchup.ask });
   /** Demo Tour: arrive at over 12 as if joining late, then offer the catch-up. */
   const joinLate = () => {
     const position = Math.min(feed.source.length, overEnd(feed.source, 1, 11) + 1);
@@ -599,7 +602,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
           title={{ match: 'Match centre', play: 'Play', moments: 'Moments', calls: 'Calls', room: session?.demo ? 'Demo room' : 'Room' }[page]}
           onSettings={openSettings}
           banner={demoBar}
-          bug={bp !== 'wide' ? <ScoreBug sb={sb} status={status} /> : null}
+          bug={bp !== 'wide' ? <ScoreBug sb={sb} status={status} delayed={scoreDelayed} /> : null}
           nav={[
             ...(homeAction ? [{ id: 'home', label: 'Home', icon: <IconHome />, onClick: homeAction }] : []),
             { id: 'match', label: 'Match', icon: <IconMatch />, badge: openNow, badgeLabel: 'A call is open' },
@@ -610,6 +613,8 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
           ]}
           headerExtra={
             <>
+            {fx.lowData && <span className="lowdata-pill" title="Low-data mode is on (Settings)">Low data</span>}
+            {bp === 'wide' && scoreDelayed && <span className="bug__late">Score may be delayed</span>}
             <SoundToggle />
             <p className="backing" data-team={teamSlug(team)}>
               <span className="team-dot" aria-hidden="true" />

@@ -23,6 +23,11 @@ export function watchServerOffset(db, onOffset) {
   return onValue(ref(db, '.info/serverTimeOffset'), (s) => onOffset(Number(s.val()) || 0));
 }
 
+/** Is this client connected to the database right now? (Firebase's own `.info/connected`.) */
+export function watchConnected(db, onConnected) {
+  return onValue(ref(db, '.info/connected'), (s) => onConnected(s.val() === true));
+}
+
 /** Create a room with a fresh code, with you as host. */
 export async function createRoom(db, identity, team, rng = Math.random) {
   for (let attempt = 0; attempt < 8; attempt++) {
