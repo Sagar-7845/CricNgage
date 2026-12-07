@@ -218,6 +218,60 @@ class BusyModels(unittest.TestCase):
         self.assertEqual(r["status"], 503)
 
 
+class Slow(unittest.TestCase):
+    def setUp(self):
+        caption.forget_model()
+
+    def test_thinking_is_turned_down_per_model_family(self):
+        self.assertEqual(caption.thinking_for("gemini-2.5-flash"), {"thinkingBudget": 0})
+        self.assertEqual(caption.thinking_for("gemini-3-flash"), {"thinkingLevel": "minimal"})
+        self.assertEqual(caption.thinking_for("gemini-3.8-flash"), {"thinkingLevel": "minimal"})
+        self.assertIsNone(caption.thinking_for("gemini-2.0-flash"))
+        self.assertIsNone(caption.thinking_for("gemini-3-pro"))
+
+    def test_the_request_asks_for_minimal_thinking(self):
+        seen = []
+
+        def opener(req, timeout=None):
+            seen.append(json.loads(req.data)["generationConfig"].get("thinkingConfig"))
+            return gemini_reply({"six-12": "Samson goes big!"})(req, timeout)
+
+        caption.call_gemini("A v B", [SIX], "k", "gemini-3-flash", opener)
+        self.assertEqual(seen, [{"thinkingLevel": "minimal"}])
+
+    def test_a_model_that_rejects_the_thinking_setting_is_asked_again_without_it(self):
+        seen = []
+
+        def opener(req, timeout=None):
+            cfg = json.loads(req.data)["generationConfig"]
+            seen.append("thinkingConfig" in cfg)
+            if "thinkingConfig" in cfg:
+                raise http_error(400, "Thinking level is not supported for this model")
+            return gemini_reply({"six-12": "Samson goes big!"})(req, timeout)
+
+        r = caption.call_gemini("A v B", [SIX], "k", "gemini-3-flash", opener)
+        self.assertEqual(seen, [True, False])
+        self.assertIn("six-12", r)
+
+    def test_a_slow_model_is_skipped_next_time_and_a_good_one_is_tried_first(self):
+        def opener(req, timeout=None):
+            if req.full_url.endswith("pageSize=1000"):
+                return FakeResponse(models_reply(["gemini-3.8-flash", "gemini-3.7-flash", "gemini-2.5-flash"]))
+            if "gemini-3.8" in req.full_url or "gemini-3.7" in req.full_url:
+                raise TimeoutError("slow")
+            return gemini_reply({"six-12": "Samson goes big!"})(req, timeout)
+
+        r = caption.caption_batch({"match": "A v B", "moments": [SIX]}, env={"GEMINI_API_KEY": "k"}, opener=opener)
+        self.assertEqual((r["source"], r["model"]), ("ai", "gemini-2.5-flash"))
+        self.assertEqual([t["status"] for t in r["tried"]], [None, None, 200])
+        again = caption.caption_batch({"match": "A v B", "moments": [SIX]}, env={"GEMINI_API_KEY": "k"}, opener=opener)
+        self.assertEqual([t["model"] for t in again["tried"]], ["gemini-2.5-flash"])
+
+    def test_the_probe_gets_a_longer_budget_than_a_real_request(self):
+        self.assertGreater(caption.PROBE_BUDGET, caption.GEMINI_TIMEOUT)
+        self.assertLess(caption.PROBE_BUDGET, 10)  # inside Vercel's default 10 second limit
+
+
 class ProbeDetail(unittest.TestCase):
     def setUp(self):
         caption.forget_model()
@@ -225,15 +279,15 @@ class ProbeDetail(unittest.TestCase):
     def test_reports_status_and_googles_message_but_never_the_key(self):
         def opener(req, timeout=None):
             if "generateContent" in req.full_url:
-                raise http_error(400, "API key AIzaSyFAKEFAKEFAKEFAKEFAKEFAKE1234 is not valid. secret123 rejected")
+                raise http_error(400, "API key AIzaSyFAKEFAKEFAKEFAKEFAKEFAKE1234 is not valid. secret1234 rejected")
             return FakeResponse(models_reply(["gemini-2.5-flash"]))
 
-        r = caption.caption_batch({"match": "T", "moments": [SIX]}, env={"GEMINI_API_KEY": "secret123"}, opener=opener)
+        r = caption.caption_batch({"match": "T", "moments": [SIX]}, env={"GEMINI_API_KEY": "secret1234"}, opener=opener)
         self.assertEqual(r["source"], "fallback")
         self.assertEqual(r["status"], 400)
         self.assertEqual(r["model"], "gemini-2.5-flash")
         self.assertIn("not valid", r["error"])
-        self.assertNotIn("secret123", json.dumps(r))
+        self.assertNotIn("secret1234", json.dumps(r))
         self.assertNotIn("AIza", json.dumps(r))
 
     def test_network_error_has_no_status(self):

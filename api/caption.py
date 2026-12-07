@@ -126,7 +126,7 @@ class GeminiError(Exception):
 
 def redact(text, key):
     text = str(text)
-    if key:
+    if len(key or "") >= 8:  # real keys are long; a short test value would mangle ordinary words
         text = text.replace(key, "***")
     return re.sub(r"AIza[0-9A-Za-z_-]{20,}", "***", text)[:400]
 
@@ -192,6 +192,8 @@ def list_models(key, opener=urllib.request.urlopen, timeout=GEMINI_TIMEOUT):
 COOLDOWN = 5 * 60
 BUSY = (429, 500, 502, 503, 504)
 _cooling = {}
+_good = {"model": None}  # the model that last answered: tried first next time
+PROBE_BUDGET = 8.5  # the probe may take longer than a real request, to show what is slow
 
 
 def pick_models(key, env, opener=urllib.request.urlopen, now=time.time):
@@ -216,6 +218,9 @@ def pick_models(key, env, opener=urllib.request.urlopen, now=time.time):
             ranked, source = [DEFAULT_MODEL], "default"
     ready = [m for m in ranked if _cooling.get(m, 0) <= now()]
     cooling = [m for m in ranked if m not in ready]
+    if _good["model"] in ready:
+        ready.remove(_good["model"])
+        ready.insert(0, _good["model"])
     return ready + cooling, source, note
 
 
@@ -228,12 +233,32 @@ def pick_model(key, env, opener=urllib.request.urlopen, now=time.time):
 def forget_model():
     _model_cache.update(models=None, at=0.0)
     _cooling.clear()
+    _good.update(model=None)
 
 
-def call_gemini(match, moments, key, model, opener=urllib.request.urlopen, timeout=GEMINI_TIMEOUT):
+def model_version(name):
+    m = re.search(r"gemini-(\d+(?:\.\d+)?)", name)
+    return float(m.group(1)) if m else 0.0
+
+
+def thinking_for(model):
+    """Captions need no deliberation, and thinking makes the call slow: turn it right down.
+    Gemini 2.5 takes a token budget, Gemini 3 and later take a level; older models have neither."""
+    v = model_version(model)
+    if "pro" in model:
+        return None
+    if v >= 3:
+        return {"thinkingLevel": "minimal"}
+    if v >= 2.5:
+        return {"thinkingBudget": 0}
+    return None
+
+
+def call_gemini(match, moments, key, model, opener=urllib.request.urlopen, timeout=GEMINI_TIMEOUT, thinking=True):
     config = {"temperature": 0.9, "maxOutputTokens": 1500, "responseMimeType": "application/json"}
-    if model.startswith("gemini-2.5"):
-        config["thinkingConfig"] = {"thinkingBudget": 0}
+    think = thinking_for(model) if thinking else None
+    if think:
+        config["thinkingConfig"] = think
     body = json.dumps({
         "systemInstruction": {"parts": [{"text": SYSTEM}]},
         "contents": [{"role": "user", "parts": [{"text": prompt_for(match, moments)}]}],
@@ -247,7 +272,11 @@ def call_gemini(match, moments, key, model, opener=urllib.request.urlopen, timeo
         with opener(req, timeout=timeout) as res:
             data = json.loads(res.read().decode("utf-8"))
     except Exception as exc:
-        raise explain(exc, key)
+        err = explain(exc, key)
+        if think and err.status == 400 and "think" in err.message.lower():
+            # this model does not accept that thinking setting: ask again without it
+            return call_gemini(match, moments, key, model, opener, timeout, thinking=False)
+        raise err
     try:
         text = data["candidates"][0]["content"]["parts"][0]["text"]
         parsed = json.loads(text)
@@ -259,7 +288,7 @@ def call_gemini(match, moments, key, model, opener=urllib.request.urlopen, timeo
     return parsed
 
 
-def caption_batch(payload, env=None, opener=urllib.request.urlopen, clock=time.monotonic):
+def caption_batch(payload, env=None, opener=urllib.request.urlopen, clock=time.monotonic, budget=GEMINI_TIMEOUT, per_try=2.2):
     """The whole job: sanitize, pick models, ask Gemini once, keep only captions that pass the checks.
     If a model is busy (503, 429, 5xx) or gone (404), the next best flash model is tried, all within
     one 3.5 second budget. The result also carries `model`, `status`, `error` and `tried` for the probe;
@@ -270,7 +299,7 @@ def caption_batch(payload, env=None, opener=urllib.request.urlopen, clock=time.m
     if not key:
         return {"captions": {}, "source": "fallback", "reason": "not-configured"}
     models, source, note = pick_models(key, env, opener)
-    deadline = clock() + GEMINI_TIMEOUT
+    deadline = clock() + budget
     tried = []
     reply = None
     last = None
@@ -280,16 +309,19 @@ def caption_batch(payload, env=None, opener=urllib.request.urlopen, clock=time.m
         if left < 0.4:
             break
         # leave time for a second try when a first one hangs
-        timeout = left if i == len(models[:3]) - 1 else min(left, 2.2)
+        timeout = left if i == len(models[:3]) - 1 else min(left, per_try)
         try:
             reply = call_gemini(match, moments, key, model, opener, timeout)
             tried.append({"model": model, "status": 200})
+            _good["model"] = model
             break
         except GeminiError as err:
             last = err
             tried.append({"model": model, "status": err.status, "error": err.message})
-            if err.status in BUSY:
+            if err.status in BUSY or err.status is None:  # busy, or too slow: rest it for a while
                 _cooling[model] = time.time() + COOLDOWN
+                if _good["model"] == model:
+                    _good["model"] = None
             elif err.status == 404 and source == "auto":
                 _model_cache.update(models=None, at=0.0)  # the list changed: look again next time
             elif err.status not in (None, 200):
@@ -319,7 +351,7 @@ class handler(BaseHTTPRequestHandler):  # the name Vercel looks for
         out = {"configured": configured}
         if configured and parse_qs(urlparse(self.path).query).get("probe"):
             sample = {"match": "Test", "moments": [{"id": "probe", "k": "six", "batter": "Samson", "bowler": "Bumrah"}]}
-            r = caption_batch(sample)
+            r = caption_batch(sample, budget=PROBE_BUDGET, per_try=4.0)
             out["live"] = "ok" if r["source"] == "ai" else "failed"
             for k in ("reason", "model", "model_source", "status", "error", "note", "tried"):
                 if r.get(k) is not None:
