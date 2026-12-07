@@ -1,0 +1,66 @@
+/* Catch-up Moments: the prompt, the story player, the story cards and the Moments page. Tokens only. */
+
+.catchup-prompt { display: grid; gap: var(--space-3); padding: var(--space-5) var(--space-4) var(--space-4); }
+.catchup-prompt__kicker { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c-action-text); }
+.catchup-prompt__title { margin: 0; font-family: var(--font-display); font-weight: 900; font-size: 30px; line-height: 1.1; color: var(--c-cream); }
+.catchup-prompt__note { margin: 0; color: var(--c-chalk); font-size: 15px; }
+
+/* the story: full screen on phones, a centred frame from 768 px */
+.story__overlay { position: fixed; inset: 0; z-index: 100; background: color-mix(in srgb, var(--c-pitch) 94%, transparent); }
+.story { position: fixed; inset: 0; z-index: 101; display: grid; place-items: center; outline: none; }
+.story__frame { position: relative; display: flex; flex-direction: column; width: 100%; height: 100dvh; overflow: hidden; touch-action: pan-x; user-select: none; background: radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, var(--story-team, var(--c-action)) 40%, var(--c-sky-bottom)), var(--c-pitch) 70%); }
+@media (min-width: 768px) {
+  .story__frame { width: min(440px, 92vw); height: min(780px, 92dvh); border-radius: var(--radius-m); border: 1px solid var(--c-card-edge); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+}
+.story__bars { display: flex; gap: var(--space-1); margin: 0; padding: calc(env(safe-area-inset-top) + var(--space-3)) var(--space-3) 0; list-style: none; }
+.story__bar { flex: 1; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--c-cream) 25%, transparent); overflow: hidden; }
+.story__bar span { display: block; height: 100%; background: var(--c-cream); }
+.story__top { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); position: relative; z-index: 3; }
+.story__tag { flex: 1; margin: 0; font-size: 12px; letter-spacing: 0.06em; color: var(--c-chalk); }
+.story__btn { position: relative; z-index: 3; }
+.story__stage { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+/* the two tap halves sit over the card but under the top buttons */
+.story__zone { position: absolute; top: 96px; bottom: 0; z-index: 2; border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.story__zone--back { left: 0; width: 30%; }
+.story__zone--next { right: 0; width: 70%; }
+.story__zone:focus-visible { outline: 2px solid var(--c-cream); outline-offset: -4px; }
+.story__zone:disabled { cursor: default; }
+
+.story-card { display: flex; flex-direction: column; gap: var(--space-3); flex: 1; padding: var(--space-3) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom)); }
+.story-card__meta { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.story-card__chip { padding: var(--space-1) var(--space-3); border-radius: 999px; background: var(--c-action); color: var(--c-action-ink); font-family: var(--font-display); font-weight: 800; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; }
+.story-card--wicket .story-card__chip { background: var(--c-leather); color: var(--c-cream); }
+.story-card--fifty .story-card__chip, .story-card--hundred .story-card__chip { background: var(--c-mi-gold); color: var(--c-pitch); }
+.story-card__ball { color: var(--c-chalk); font-size: 14px; }
+.story-card__score { display: flex; align-items: baseline; gap: var(--space-2); margin: 0; color: var(--c-chalk); font-size: 15px; }
+.story-card__score strong { font-family: var(--font-display); font-weight: 900; font-size: 32px; color: var(--c-cream); }
+.story-card__team { align-self: center; width: 6px; height: 28px; border-radius: 3px; }
+.story-card__need { margin-left: auto; color: var(--c-action-text); }
+.scene { width: 100%; max-height: 260px; flex: none; }
+.scene__big { font-family: var(--font-display); font-weight: 900; font-size: 64px; fill: var(--c-cream); }
+.scene__big--xl { font-size: 76px; }
+.scene__label { font-size: 15px; fill: var(--c-chalk); font-family: var(--font-body); }
+.scene--room { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-4) 0; }
+.scene__big--room { margin: 0; font-family: var(--font-display); font-weight: 900; font-size: 44px; color: var(--c-cream); }
+.story-card__players { display: flex; justify-content: center; gap: var(--space-5); }
+.story-card__players figure { display: grid; justify-items: center; gap: var(--space-1); margin: 0; }
+.story-card__players figcaption { font-family: var(--font-display); font-weight: 800; font-size: 18px; color: var(--c-cream); }
+.story-card__caption { margin: auto 0 0; font-family: var(--font-display); font-weight: 900; font-size: clamp(28px, 7vw, 36px); line-height: 1.1; color: var(--c-cream); text-wrap: balance; }
+
+.story-end { display: grid; align-content: center; justify-items: stretch; gap: var(--space-4); flex: 1; padding: var(--space-5) var(--space-4); text-align: center; }
+.story-end__title { margin: 0; font-family: var(--font-display); font-weight: 900; font-size: 52px; line-height: 1; color: var(--c-cream); }
+.story-end__sub { margin: 0; color: var(--c-chalk); }
+
+/* the Moments page */
+.moment-list { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+.moment-card { display: flex; gap: var(--space-3); align-items: center; width: 100%; min-height: var(--tap-min); padding: var(--space-3); text-align: left; font: inherit; color: var(--c-cream); background: var(--c-card); border: 1px solid var(--c-card-edge); border-left: 4px solid var(--c-action); border-radius: var(--radius-m); cursor: pointer; }
+.moment-card--wicket { border-left-color: var(--c-leather); }
+.moment-card--fifty, .moment-card--hundred { border-left-color: var(--c-mi-gold); }
+.moment-card:hover { background: var(--c-card-raised); }
+.moment-card__who { flex: none; display: grid; place-items: center; width: 44px; height: 44px; color: var(--c-chalk); }
+.moment-card__body { display: grid; gap: var(--space-1); min-width: 0; }
+.moment-card__head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.moment-card__chip { font-family: var(--font-display); font-weight: 800; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-action-text); }
+.moment-card__ball { font-size: 13px; color: var(--c-chalk); }
+.moment-card__caption { font-family: var(--font-display); font-weight: 800; font-size: 20px; line-height: 1.15; }
+@media (min-width: 768px) { .moment-list { grid-template-columns: 1fr 1fr; } }

@@ -7,6 +7,7 @@ import './styles/app.css';
 import './styles/shell.css';
 import './styles/stadium.css';
 import './styles/matchday.css';
+import './styles/catchup.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

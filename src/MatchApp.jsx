@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { clearModel, loadModel, saveModel } from './game/memoryStore.js';
 import { addPoints, settleClaim } from './match/challenge.js';
 import { shortName } from './match/cricsheet.js';
 import { createCurrentFeed, createDemoFeed } from './match/currentMatch.js';
-import { lastBallIndex, markers as timelineMarkers, stageAt, stagePositions, tourMatchup } from './demo/stages.js';
+import { lastBallIndex, markers as timelineMarkers, overEnd, stageAt, stagePositions, tourMatchup } from './demo/stages.js';
 import { allReviews } from './match/drs.js';
 import { captainReducer, createCaptainState, deathVerdict, opensCaptain, verdictView as captainVerdict } from './match/captain.js';
 import { captainModel, reviewData, simulatedReviews } from './match/currentMatch.js';
@@ -48,6 +48,10 @@ import { useCrowd } from './components/stadium/useCrowd.js';
 import { MomentumRibbon } from './components/pages/MomentumRibbon.jsx';
 import { momentum } from './match/momentum.js';
 import { tension } from './match/tension.js';
+import { useCatchup } from './components/catchup/useCatchup.js';
+import { CatchUpPrompt } from './components/catchup/CatchUpPrompt.jsx';
+const StoryPlayer = lazy(() => import('./components/catchup/StoryPlayer.jsx').then((m) => ({ default: m.StoryPlayer })));
+import { MomentsPage } from './components/pages/MomentsPage.jsx';
 import { useBreakpoint } from './layout/useBreakpoint.js';
 import { usePage } from './layout/usePage.js';
 import { useRivalryTheme } from './theme/useRivalryTheme.js';
@@ -57,7 +61,7 @@ import { PlayPage } from './components/pages/PlayPage.jsx';
 import { CallsPage } from './components/pages/CallsPage.jsx';
 import { RoomPage } from './components/pages/RoomPage.jsx';
 import { CollapsiblePanel, SidePanel } from './components/pages/SidePanel.jsx';
-import { IconCalls, IconHome, IconMatch, IconPlay, IconRoom } from './components/icons.jsx';
+import { IconCalls, IconHome, IconMatch, IconMoments, IconPlay, IconRoom } from './components/icons.jsx';
 import { CallVerdict } from './components/call/CallVerdict.jsx';
 import { CallPrompt, NextOverCallSheet } from './components/room/NextOverCall.jsx';
 import { OverResult } from './components/room/OverResult.jsx';
@@ -485,11 +489,33 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
     }
     setTourStep(i);
     setPage(step.tab ?? 'match');
-    if (step.stage === 'matchup') {
+    if (step.action === 'joinlate') joinLate();
+    else if (step.stage === 'matchup') {
       const m = tourMatchup(timeline);
       if (m) jumpTo(m.position);
     } else if (step.stage) jumpToStage(step.stage);
   }
+  // Catch-up Moments: the prompt, the story and the captions. Moments come from the balls shown so far.
+  const memberName = useCallback((id) => (session ? session.members.find((m) => m.id === id)?.nickname ?? 'Player' : 'You'), [session?.members]); // eslint-disable-line react-hooks/exhaustive-deps
+  const momentReviews = useMemo(() => allReviews(events, { overlay: simulatedReviews, simulated }), [events, simulated]);
+  const catchup = useCatchup({
+    events,
+    info: feed.info,
+    enabled: screen.name === 'room' && team !== null,
+    autoJoin: !demo, // the Demo Tour jumps around on purpose; its "Join late" button asks for the prompt
+    model: captainModel,
+    reviews: momentReviews,
+    entries: ledger.entries,
+    nameOf: memberName,
+    matchTitle: feed.info.teams.map(teamCode).join(' v '),
+  });
+  /** Demo Tour: arrive at over 12 as if joining late, then offer the catch-up. */
+  const joinLate = () => {
+    const position = Math.min(feed.source.length, overEnd(feed.source, 1, 11) + 1);
+    jumpTo(position);
+    setPage('match');
+    catchup.ask(-1, position);
+  };
   const nextStep = () => (tourStep + 1 < TOUR.length ? goStep(tourStep + 1) : setTourStep(null));
   useEffect(() => {
     if (tourStep === null) return;
@@ -509,6 +535,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
       readout={sb.started ? `${sb.battingTeam} ${sb.runs} for ${sb.wickets}, ${sb.overs} overs` : 'Before the first ball'}
       tourOn={tourStep !== null}
       onTour={() => (tourStep === null ? goStep(0) : setTourStep(null))}
+      onJoinLate={joinLate}
       onRestart={demo.onRestart}
       onExit={demo.onExit}
       simulated={simOn}
@@ -531,6 +558,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
     drs: Boolean(drs.current),
     death: deathOpen,
     call: Boolean(calls.window || milestones.window || captain.window),
+    story: Boolean(catchup.prompt || catchup.story),
     banner: Boolean(banners.head),
     verdict: Boolean(verdict),
     coach: coachWanted,
@@ -568,7 +596,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
           bp={bp}
           page={page}
           onPage={setPage}
-          title={{ match: 'Match centre', play: 'Play', calls: 'Calls', room: session?.demo ? 'Demo room' : 'Room' }[page]}
+          title={{ match: 'Match centre', play: 'Play', moments: 'Moments', calls: 'Calls', room: session?.demo ? 'Demo room' : 'Room' }[page]}
           onSettings={openSettings}
           banner={demoBar}
           bug={bp !== 'wide' ? <ScoreBug sb={sb} status={status} /> : null}
@@ -576,6 +604,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
             ...(homeAction ? [{ id: 'home', label: 'Home', icon: <IconHome />, onClick: homeAction }] : []),
             { id: 'match', label: 'Match', icon: <IconMatch />, badge: openNow, badgeLabel: 'A call is open' },
             { id: 'play', label: 'Play', icon: <IconPlay /> },
+            { id: 'moments', label: 'Moments', icon: <IconMoments /> },
             { id: 'calls', label: 'Calls', icon: <IconCalls /> },
             { id: 'room', label: 'Room', icon: <IconRoom />, badge: unread, badgeLabel: `${unread} unread` },
           ]}
@@ -645,6 +674,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
           {page === 'play' && (
             <PlayPage moments={visibleMoments} team={team} events={events} onMoment={onMoment} onDismiss={(m) => setDismissed((d) => [...d, m.id])} onSolo={() => setScreen({ name: 'solo' })} />
           )}
+          {page === 'moments' && <MomentsPage moments={catchup.all} captionOf={catchup.captionOf} onOpen={catchup.openFrom} />}
           {page === 'calls' && <CallsPage ledger={ledger} calls={calls} milestones={feed.milestoneData ? milestones : null} openNow={openNow} />}
           {page === 'room' && (
             <RoomPage
@@ -753,6 +783,10 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
       <CallVerdict verdict={shown === 'verdict' ? verdict : null} onDismiss={dismissVerdict} team={team} />
       {shown === 'banner' && banners.head && <Banner key={banners.head.key} banner={banners.head} onShown={banners.shown} onDone={banners.done} />}
       <LockStamp />
+      {shown === 'story' && catchup.prompt && <CatchUpPrompt prompt={catchup.prompt} onStart={catchup.start} onSkip={catchup.skip} />}
+      {shown === 'story' && catchup.story && (
+        <Suspense fallback={null}><StoryPlayer story={catchup.story} captionOf={catchup.captionOf} onGo={catchup.go} onClose={catchup.close} onJump={() => { catchup.close(); if (demo) feed.play?.(); }} /></Suspense>
+      )}
 
       {shown === 'coach' && (
         <CoachMark

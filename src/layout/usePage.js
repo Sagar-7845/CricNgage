@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 /** The pages of the companion. Home is the landing screen, handled by the app root. */
-export const PAGES = ['match', 'play', 'calls', 'room'];
+export const PAGES = ['match', 'play', 'moments', 'calls', 'room'];
 
 /** `#/play` -> 'play'; anything else -> null. */
 export const pageFromHash = (hash) => {

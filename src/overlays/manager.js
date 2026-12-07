@@ -1,8 +1,8 @@
 // The overlay manager: only one overlay is visible at a time. Pure.
-// Priority, highest first: DRS review, death-over sheet, call sheets, broadcast banners, verdicts, coach marks.
+// Priority, highest first: DRS review, death-over sheet, call sheets, the catch-up prompt and story, broadcast banners, verdicts, coach marks.
 // A lower overlay that is wanted simply waits (its state is kept) and appears when the ones above close.
 
-export const PRIORITY = Object.freeze(['drs', 'death', 'call', 'banner', 'verdict', 'coach']);
+export const PRIORITY = Object.freeze(['drs', 'death', 'call', 'story', 'banner', 'verdict', 'coach']);
 
 /** @param wanted { drs?, death?, call?, banner?, verdict?, coach? } booleans  @returns the one to show, or null */
 export function pickOverlay(wanted) {

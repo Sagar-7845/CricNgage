@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { IconExit, IconRestart, IconTimeline, IconTour } from '../icons.jsx';
+import { IconExit, IconMoments, IconRestart, IconTimeline, IconTour } from '../icons.jsx';
 import { InfoTip } from '../InfoTip.jsx';
 import { Switch } from '../ui/Switch.jsx';
 import { Tip } from '../ui/Tip.jsx';
@@ -11,7 +11,7 @@ import { Tip } from '../ui/Tip.jsx';
  *  stages   [{ id, label, position }]      current   the stage id to highlight
  *  markers  [{ type, position, text }]      position  events shown so far, of `total`
  */
-export function DemoBar({ stages, current, onStage, markers, total, position, onSeek, readout, tourOn, onTour, onRestart, onExit, simulated, onSimulated }) {
+export function DemoBar({ stages, current, onStage, markers, total, position, onSeek, readout, tourOn, onTour, onRestart, onExit, simulated, onSimulated, onJoinLate }) {
   const [draft, setDraft] = useState(null);
   const [drawer, setDrawer] = useState(false);
   const drawerId = useId();
@@ -46,6 +46,7 @@ export function DemoBar({ stages, current, onStage, markers, total, position, on
             <InfoTip text="This match has no DRS reviews, so 4 simulated ones are added. They never change the real ball-by-ball log." label="About simulated reviews" />
           </span>
           <Tip content={tourLabel}><button type="button" className="icon-btn" aria-label={tourLabel} aria-pressed={tourOn} onClick={onTour}><IconTour /></button></Tip>
+          <Tip content="Join late: arrive at over 12"><button type="button" className="icon-btn" aria-label="Join late" onClick={onJoinLate}><IconMoments /></button></Tip>
           <Tip content="Restart"><button type="button" className="icon-btn" aria-label="Restart" onClick={onRestart}><IconRestart /></button></Tip>
           <Tip content="Exit demo"><button type="button" className="icon-btn" aria-label="Exit demo" onClick={onExit}><IconExit /></button></Tip>
           <button type="button" className="demobar__timeline-btn" aria-expanded={drawer} aria-controls={drawerId} onClick={() => setDrawer((d) => !d)}>

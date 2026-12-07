@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:api": "python -m unittest discover -s tests -v"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.2",

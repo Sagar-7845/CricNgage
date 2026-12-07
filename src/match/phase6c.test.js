@@ -9,10 +9,12 @@ import { BANNER_MAX_WAIT_MS, freshBanners, isHidden, pickOverlay } from '../over
 const { info, events } = parseCricsheet(matchJson);
 
 describe('overlay manager', () => {
-  it('shows one overlay by priority: DRS, death, call sheets, banners, verdicts, coach marks', () => {
+  it('shows one overlay by priority: DRS, death, call sheets, catch-up, banners, verdicts, coach marks', () => {
     expect(pickOverlay({ coach: true, verdict: true, call: true, death: true, drs: true })).toBe('drs');
     expect(pickOverlay({ coach: true, verdict: true, call: true, death: true })).toBe('death');
     expect(pickOverlay({ coach: true, verdict: true, call: true })).toBe('call');
+    expect(pickOverlay({ coach: true, verdict: true, banner: true, story: true })).toBe('story');
+    expect(pickOverlay({ coach: true, verdict: true, banner: true })).toBe('banner');
     expect(pickOverlay({ coach: true, verdict: true })).toBe('verdict');
     expect(pickOverlay({ coach: true })).toBe('coach');
     expect(pickOverlay({})).toBeNull();

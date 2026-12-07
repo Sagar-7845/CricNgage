@@ -42,7 +42,7 @@ describe('stages', () => {
   it('lists the stages in order, ready for DRS Call and Captain\'s Call to slot in', () => {
     expect(STAGES.map((s) => s.label)).toEqual(['Pre-match', 'Powerplay', 'Middle overs', 'Death overs', 'Review moment', 'Innings break', 'Result']);
     expect(Array.isArray(STAGES[4].features)).toBe(true);
-    expect(TOUR.map((t) => t.id)).toEqual(['toss', 'star', 'nextover', 'milestone', 'playover', 'room', 'drs', 'captain', 'breakdown']);
+    expect(TOUR.map((t) => t.id)).toEqual(['toss', 'star', 'nextover', 'milestone', 'playover', 'room', 'catchup', 'drs', 'captain', 'breakdown']);
     for (const t of TOUR) if (t.stage && t.stage !== 'matchup') expect(STAGES.some((s) => s.id === t.stage)).toBe(true);
   });
   it('anchors every stage at a real, ball-aligned position', () => {
