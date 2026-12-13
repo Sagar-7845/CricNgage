@@ -81,3 +81,48 @@ class LeaderRow(BaseModel):
     user_id: uuid.UUID
     name: str
     points: int
+
+
+# ---- match experience booking. Money fields are whole paise. ----
+
+class EventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    name: str
+    venue: str
+    starts_at: datetime
+
+
+class TierOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    name: str
+    capacity: int
+    available: int
+    price_per_person: int
+    max_per_booking: int
+
+
+class HoldIn(BaseModel):
+    quantity: int = Field(ge=1, le=1000)
+
+
+class HoldOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    tier_id: uuid.UUID
+    quantity: int
+    status: str
+    expires_at: datetime
+
+
+class BookingOut(BaseModel):
+    id: uuid.UUID
+    tier_id: uuid.UUID
+    quantity: int
+    base_paise: int
+    fee_paise: int
+    total_paise: int
+    status: str
+    seats: list[int]
+    payment: str = "MOCK payment: no money was taken"

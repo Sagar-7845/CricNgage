@@ -1,6 +1,6 @@
 # CricNgage server
 
-A small API for rooms, timed calls, points and a leaderboard. Python (FastAPI), PostgreSQL, SQLAlchemy 2, Alembic and pytest.
+A small API with two parts: rooms with timed calls and a leaderboard, and match experience booking. Python (FastAPI), PostgreSQL, SQLAlchemy 2, Alembic and pytest.
 
 The web app in the project root does **not** use this server yet; it still uses Firebase.
 
@@ -24,9 +24,10 @@ docker exec cricngage-postgres psql -U postgres -c "create database cricngage" -
 # 4. Load .env into this terminal (the code reads environment variables only)
 Get-Content .env | Where-Object { $_ -match '^\w+=' } | ForEach-Object { $n, $v = $_ -split '=', 2; Set-Item "env:$n" $v }
 
-# 5. Tests, then tables, then the server
+# 5. Tests, then tables, sample events and the server
 .\.venv\Scripts\python -m pytest -v
 .\.venv\Scripts\alembic upgrade head
+.\.venv\Scripts\python seed.py
 .\.venv\Scripts\uvicorn app.main:app --port 8000
 ```
 
@@ -113,6 +114,73 @@ Alembic keeps the table changes as versioned files, so every copy of the databas
 | A fan cannot open, settle or close | `test_a_fan_cannot_open_close_or_settle` |
 | Settling twice (or 20 times at once) pays once | `test_settling_twice_gives_points_once`, `test_parallel_settles_give_points_once` |
 | Leaderboard totals equal the ledger | `test_leaderboard_totals_equal_the_ledger` |
+
+## Match experience booking
+
+Sells packages for a match **by count** (Lounge, Club, General), not from a seat map. All events, teams and venues are invented. **Payment is a mock: no money moves and no card is asked for.**
+
+`python seed.py` creates 3 events with 3 tiers each. It is a script, not an API, and running it twice adds nothing.
+
+| Endpoint (any logged-in guest) | What it does |
+|---|---|
+| `GET /events` | List the events |
+| `GET /events/{id}/tiers` | Tiers with prices and places left |
+| `POST /tiers/{id}/holds` | Set places aside for 5 minutes; needs an `Idempotency-Key` header |
+| `DELETE /holds/{id}` | Cancel your hold and give the places back |
+| `POST /holds/{id}/pay` | **Mock** payment: turns your hold into a booking with seat numbers |
+| `GET /bookings/me` | Your bookings |
+
+| Code | When |
+|---|---|
+| 403 | The hold belongs to someone else |
+| 404 | No such event, tier or hold |
+| 409 | Not enough places, key reused for a different request, paying a cancelled hold, or cancelling a paid one |
+| 410 | Paying a hold that has expired |
+| 422 | More places than the tier allows per booking, or a badly shaped request |
+
+Optional settings: `HOLD_SECONDS` (default 300) and `SWEEP_SECONDS` (default 10).
+
+### Design choices, in simple words
+
+**The one rule.** `capacity = available + active holds + sold`. A test checks it repeatedly while 20 shoppers hold, pay, cancel and let holds expire at the same time.
+
+**Money is whole paise.** Decimals in a computer can be off by a tiny amount. Whole numbers cannot. The fee is `base // 10`: a fraction of a paisa is dropped, so base 24826044 gives fee 2482604. The server works out every price; the client only says how many places.
+
+**Never sell more than there is.** "Check how many are left, then subtract" lets two people both see the last place. So the check and the subtraction are one statement: `UPDATE ... SET available = available - n WHERE available >= n`. A database `CHECK` also refuses a count below zero.
+
+**One change at a time per tier.** Every action that changes counts first locks the tier's row. Requests for the same tier queue; other tiers carry on. Everyone locks the tier before the hold, so two requests cannot deadlock.
+
+**Safe retries.** A hold needs an `Idempotency-Key`. The same key and request returns the same hold, even if the tier has filled up since. The database keeps `(user, key)` unique, which also catches one key being sent to two different tiers at once.
+
+**Holds expire.** The database's clock sets and checks the expiry. Places come back in two ways: when someone reads or changes that tier, and through a background sweep for tiers nobody is looking at.
+
+**Paying twice is harmless.** A paid hold returns its booking again, and `bookings.hold_id` is unique, so there can never be a second one.
+
+**Seat numbers.** Each tier remembers its `next_seat`. A booking takes the next numbers in order, so a group sits together. `(tier, seat_no)` is unique as a safety net. Paid bookings cannot be cancelled, so numbers are never reused.
+
+**All or nothing.** Booking, seats, seat counter and hold status are saved in one transaction.
+
+### What the booking tests prove
+
+| Claim | Test |
+|---|---|
+| 20 buyers of 2 places on 5: exactly 2 win, 18 get 409, 1 left | `test_20_parallel_holds_of_2_on_5_places` |
+| The count never goes below zero | `test_available_never_goes_below_zero` |
+| 100 identical requests make 1 hold | `test_100_parallel_holds_with_the_same_key_create_one_hold` |
+| One key sent to two tiers takes places once | `test_one_key_sent_to_two_tiers_at_once_makes_one_hold` |
+| Expired holds come back, on read and by sweep | `test_an_expired_hold_returns_its_count_when_read`, `..._through_the_background_sweep` |
+| Paying twice gives one booking; too late gives 410 | `test_paying_twice_gives_one_booking`, `test_paying_after_expiry_is_refused` |
+| Parallel payments never share a seat | `test_parallel_payments_never_give_the_same_seat_twice` |
+| The fee is exactly 10 percent in paise | `test_the_fee_is_exactly_ten_percent_in_paise` |
+| Cancelling returns the count once | `test_cancelling_returns_the_count_once` |
+
+Removing the "enough places left" rule makes the tests show a count of -113. Removing seat safety makes them show the same seat sold many times.
+
+### Booking limits (not built yet)
+
+- No real payment, refunds or cancelling a paid booking.
+- One person can hold places again and again with new keys; there is no per-person limit or rate limit.
+- Requests for one tier are handled one at a time. That is simple and correct, but a very popular tier would become a queue.
 
 ## Limits (not built yet)
 

@@ -5,6 +5,23 @@ import os
 TOKEN_MINUTES = 60
 
 
+def _seconds(name: str, default: int) -> float:
+    value = float(os.environ.get(name) or default)
+    if value <= 0:
+        raise RuntimeError(f"{name} must be more than 0")
+    return value
+
+
+def hold_seconds() -> float:
+    """How long places stay set aside before they go back on sale."""
+    return _seconds("HOLD_SECONDS", 300)
+
+
+def sweep_seconds() -> float:
+    """How often the background sweep looks for expired holds."""
+    return _seconds("SWEEP_SECONDS", 10)
+
+
 def _required(name: str) -> str:
     value = os.environ.get(name, "")
     if not value:
