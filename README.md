@@ -294,6 +294,12 @@ Deeper rules for every phase are in [`CLAUDE.md`](CLAUDE.md).
 
 ---
 
+## Backend (`server/`)
+
+A separate FastAPI and PostgreSQL API for rooms, timed calls, points and the leaderboard, with its own tests. The web app does not use it yet. How to run it and why it is built this way: [`server/README.md`](server/README.md).
+
+---
+
 ## Roadmap and scaling
 
 - **Live matches:** connect a licensed ball-by-ball feed through `MatchFeed`; a server writes review events and lock times; per-user delay settings handle different broadcast delays.

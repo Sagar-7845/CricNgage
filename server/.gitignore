@@ -1,0 +1,6 @@
+# secrets
+.env
+# local Python files
+.venv/
+__pycache__/
+.pytest_cache/
