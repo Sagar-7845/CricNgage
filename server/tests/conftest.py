@@ -13,6 +13,8 @@ if not test_url:
 if test_url == os.environ.get("DATABASE_URL"):
     pytest.exit("TEST_DATABASE_URL must not equal DATABASE_URL: the tests empty every table", returncode=1)
 os.environ["DATABASE_URL"] = test_url  # from here on, the app and Alembic use the test database
+os.environ["HOLD_SECONDS"] = "300"
+os.environ["SWEEP_SECONDS"] = "3600"  # the sweep stays quiet unless a test asks for it
 
 import httpx  # noqa: E402
 import uvicorn  # noqa: E402
@@ -24,7 +26,7 @@ from app.db import get_engine  # noqa: E402
 from app.main import app  # noqa: E402
 
 SERVER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TABLES = "ledger_entries, calls, call_windows, ball_events, room_members, rooms, users"
+TABLES = "booking_seats, bookings, holds, tiers, events, ledger_entries, calls, call_windows, ball_events, room_members, rooms, users"
 
 
 @pytest.fixture(scope="session", autouse=True)

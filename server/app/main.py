@@ -1,4 +1,7 @@
 """The API. Run it with:  uvicorn app.main:app"""
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import APIRouter, Depends, FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -6,12 +9,14 @@ from sqlalchemy.orm import Session
 
 from app.config import jwt_secret
 from app.db import get_session
-from app.routes import auth, rooms, windows
+from app.inventory import sweep_forever
+from app.routes import auth, booking, rooms, windows
 
 api = APIRouter(prefix="/api/v1")
 api.include_router(auth.router)
 api.include_router(rooms.router)
 api.include_router(windows.router)
+api.include_router(booking.router)
 
 
 @api.get("/health")
@@ -25,5 +30,15 @@ def health(session: Session = Depends(get_session)):
 
 
 jwt_secret()  # stop at start-up, not at the first login, if the secret is missing
-app = FastAPI(title="CricNgage API", version="1.0.0")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Start the hold sweep with the server, and stop it when the server stops."""
+    sweeper = asyncio.create_task(sweep_forever())
+    yield
+    sweeper.cancel()
+
+
+app = FastAPI(title="CricNgage API", version="1.0.0", lifespan=lifespan)
 app.include_router(api)

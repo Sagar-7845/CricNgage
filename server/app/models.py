@@ -106,3 +106,86 @@ class LedgerEntry(Base):
     created_at: Mapped[datetime] = created_now()
     # the same win can never be paid twice
     __table_args__ = (UniqueConstraint("user_id", "source_type", "source_id", name="uq_ledger_user_source"),)
+
+
+# ---- match experience booking. Money is always a whole number of paise, never a decimal. ----
+
+class Event(Base):
+    __tablename__ = "events"
+    id: Mapped[uuid.UUID] = new_id()
+    name: Mapped[str] = mapped_column(String(100))
+    venue: Mapped[str] = mapped_column(String(100))
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_now()
+    __table_args__ = (UniqueConstraint("name", name="uq_events_name"),)
+
+
+class Tier(Base):
+    """A kind of package, sold by count: capacity = available + active holds + sold."""
+    __tablename__ = "tiers"
+    id: Mapped[uuid.UUID] = new_id()
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id"))
+    name: Mapped[str] = mapped_column(String(30))
+    capacity: Mapped[int] = mapped_column(Integer)
+    available: Mapped[int] = mapped_column(Integer)
+    next_seat: Mapped[int] = mapped_column(Integer)  # the next seat number to hand out
+    price_per_person: Mapped[int] = mapped_column(BigInteger)  # paise
+    max_per_booking: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = created_now()
+    __table_args__ = (
+        UniqueConstraint("event_id", "name", name="uq_tiers_event_name"),
+        CheckConstraint("available >= 0 and available <= capacity", name="ck_tiers_available"),
+        CheckConstraint("next_seat >= 1 and next_seat <= capacity + 1", name="ck_tiers_next_seat"),
+        CheckConstraint("price_per_person > 0 and max_per_booking > 0", name="ck_tiers_positive"),
+    )
+
+
+class Hold(Base):
+    """Places set aside for a short time while the buyer pays."""
+    __tablename__ = "holds"
+    id: Mapped[uuid.UUID] = new_id()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    tier_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tiers.id"))
+    quantity: Mapped[int] = mapped_column(Integer)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(9))
+    idempotency_key: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = created_now()
+    __table_args__ = (
+        UniqueConstraint("user_id", "idempotency_key", name="uq_holds_user_key"),
+        CheckConstraint("status in ('active', 'expired', 'cancelled', 'paid')", name="ck_holds_status"),
+        CheckConstraint("quantity > 0", name="ck_holds_quantity"),
+        Index("ix_holds_active_expiry", "tier_id", "expires_at", postgresql_where=text("status = 'active'")),
+    )
+
+
+class Booking(Base):
+    __tablename__ = "bookings"
+    id: Mapped[uuid.UUID] = new_id()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    tier_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tiers.id"))
+    hold_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("holds.id"))
+    quantity: Mapped[int] = mapped_column(Integer)
+    base_paise: Mapped[int] = mapped_column(BigInteger)
+    fee_paise: Mapped[int] = mapped_column(BigInteger)
+    total_paise: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(9))
+    idempotency_key: Mapped[str] = mapped_column(String(100))  # the key of the hold it came from
+    created_at: Mapped[datetime] = created_now()
+    __table_args__ = (
+        UniqueConstraint("hold_id", name="uq_bookings_hold"),  # one hold can be paid only once
+        UniqueConstraint("user_id", "idempotency_key", name="uq_bookings_user_key"),
+        CheckConstraint("status = 'confirmed'", name="ck_bookings_status"),
+        CheckConstraint("fee_paise = base_paise / 10", name="ck_bookings_fee"),
+        CheckConstraint("total_paise = base_paise + fee_paise", name="ck_bookings_total"),
+    )
+
+
+class BookingSeat(Base):
+    __tablename__ = "booking_seats"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    tier_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tiers.id"))
+    seat_no: Mapped[int] = mapped_column(Integer)
+    booking_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("bookings.id"), index=True)
+    # the same seat in a tier can never be sold twice
+    __table_args__ = (UniqueConstraint("tier_id", "seat_no", name="uq_booking_seats_tier_seat"),)
