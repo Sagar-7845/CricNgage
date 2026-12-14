@@ -6,10 +6,10 @@ from fastapi import Depends
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from app.config import database_url
+from app.config import connect_args, database_url, pool_size
 
-# the most database connections this server opens
-CONNECTIONS = 40
+# the most database connections this server opens (DB_POOL_SIZE)
+CONNECTIONS = pool_size()
 
 # one "ticket" for each connection
 tickets = asyncio.Semaphore(CONNECTIONS)
@@ -18,7 +18,9 @@ tickets = asyncio.Semaphore(CONNECTIONS)
 @lru_cache  # build the engine once, on first use
 def get_engine():
     # a pool keeps connections open and reuses them; pre_ping drops dead ones
-    return create_engine(database_url(), pool_size=CONNECTIONS, max_overflow=0, pool_pre_ping=True)
+    # pool_recycle replaces a connection after 5 minutes, before the other side drops it
+    return create_engine(database_url(), pool_size=CONNECTIONS, max_overflow=0, pool_pre_ping=True,
+                         pool_recycle=300, connect_args=connect_args())
 
 
 async def wait_for_turn():

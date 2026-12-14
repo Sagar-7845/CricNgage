@@ -47,5 +47,13 @@
 }
 .reduce-fx .exp-card, .reduce-fx .skeleton__row { animation: none; }
 
+.server-chip { align-self: flex-start; display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-1) var(--space-3); background: var(--c-surface); border-radius: var(--radius-s); color: var(--c-chalk); font-size: 14px; }
+.server-chip__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-chalk); }
+.server-chip--ready .server-chip__dot { background: var(--c-ok); }
+.server-chip--down .server-chip__dot { background: var(--c-leather-text); }
+.server-chip--waking .server-chip__dot, .server-chip--checking .server-chip__dot { animation: skeleton-pulse 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .server-chip__dot { animation: none !important; } }
+.reduce-fx .server-chip__dot { animation: none !important; }
+
 /* Phones: a slightly smaller page title, so the header buttons stay on screen (matchday.css set 30px for every width). */
 @media (max-width: 559px) { .shell__title { font-size: 26px; } }

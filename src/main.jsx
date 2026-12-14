@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
+import { waker } from './api/index.js';
 import { StatusBar } from './components/StatusBar.jsx';
 import { startPwa } from './net/pwa.js';
 import { TipProvider } from './components/ui/Tip.jsx';
@@ -23,3 +24,6 @@ createRoot(document.getElementById('root')).render(
 );
 
 if (import.meta.env.PROD) startPwa();
+
+// start waking a sleeping server as soon as the app opens, before anyone needs it
+waker?.wake();

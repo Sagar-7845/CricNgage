@@ -1,16 +1,15 @@
 """Match experience booking: places are sold by count, not picked on a seat map."""
 import uuid
-from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from sqlalchemy import func, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import current_user
-from app.config import hold_seconds
+from app.counters import answered_again, refused
 from app.db import get_session
-from app.inventory import lock_tier, release_expired, sweep
+from app.holds import Refused, place_hold
+from app.inventory import LAB_EVENT_ID, LAB_TIER_ID, lock_tier, release_expired, sweep, watch_for_expiry
 from app.models import Booking, BookingSeat, Event, Hold, Tier, User
 from app.schemas import BookingOut, EventOut, HoldIn, HoldOut, TierOut
 
@@ -50,12 +49,12 @@ def booking_out(session: Session, booking: Booking) -> BookingOut:
 
 @router.get("/events", response_model=list[EventOut])
 def list_events(session: Session = Depends(get_session)):
-    return session.scalars(select(Event).order_by(Event.starts_at)).all()
+    return session.scalars(select(Event).where(Event.id != LAB_EVENT_ID).order_by(Event.starts_at)).all()
 
 
 @router.get("/events/{event_id}/tiers", response_model=list[TierOut])
 def list_tiers(event_id: uuid.UUID, session: Session = Depends(get_session)):
-    if session.get(Event, event_id) is None:
+    if event_id == LAB_EVENT_ID or session.get(Event, event_id) is None:
         raise HTTPException(404, "Event not found")
     sweep(session, event_id)  # give back expired places before showing the counts
     return session.scalars(
@@ -72,45 +71,19 @@ def create_hold(
     user: User = Depends(current_user),
     session: Session = Depends(get_session),
 ):
-    """Set places aside for a few minutes while the buyer pays."""
-    tier = lock_tier(session, tier_id)  # requests for this tier now queue here, one at a time
-    release_expired(session, tier)
-
-    # a retry of a request we already handled gets the same hold, and takes nothing more
-    existing = session.scalar(select(Hold).where(Hold.user_id == user.id, Hold.idempotency_key == idempotency_key))
-    if existing:
-        if (existing.tier_id, existing.quantity) != (tier_id, body.quantity):
-            raise HTTPException(409, "This Idempotency-Key was already used for a different request")
-        session.commit()  # keeps any places released above
-        return existing
-
-    if body.quantity > tier.max_per_booking:
-        raise HTTPException(422, f"At most {tier.max_per_booking} places per booking")
-
-    # take the places only if enough are left: the check and the change are ONE statement
-    taken = session.execute(
-        update(Tier).where(Tier.id == tier_id, Tier.available >= body.quantity)
-        .values(available=Tier.available - body.quantity)
-        .execution_options(synchronize_session=False)
-    ).rowcount
-    if not taken:
-        session.commit()
-        raise HTTPException(409, "Not enough places left")
-
-    hold = Hold(
-        user_id=user.id, tier_id=tier_id, quantity=body.quantity, status="active",
-        idempotency_key=idempotency_key,
-        expires_at=func.clock_timestamp() + timedelta(seconds=hold_seconds()),  # the database's clock
-    )
-    session.add(hold)
+    """Set places aside for a few minutes while the buyer pays. The rules are in app/holds.py."""
+    if tier_id == LAB_TIER_ID:
+        raise HTTPException(404, "Tier not found")  # the lab's tier is not for sale
     try:
-        session.commit()  # the lower count and the hold are saved together, or not at all
-    except IntegrityError:
-        # the same key was just used on ANOTHER tier, which has its own lock. The database's
-        # unique rule caught it, and the rollback puts our places back.
-        session.rollback()
-        raise HTTPException(409, "This Idempotency-Key was already used for a different request")
-    session.refresh(hold)
+        hold, repeated = place_hold(session, tier_id, user.id, body.quantity, idempotency_key)
+    except Refused as refusal:
+        if refusal.status == 409:
+            raise refused(session, 409, refusal.detail)
+        raise HTTPException(refusal.status, refusal.detail)
+    if repeated:
+        answered_again(session)
+    else:
+        watch_for_expiry()  # there is now a hold that the background sweep may have to release
     return hold
 
 
@@ -121,7 +94,7 @@ def cancel_hold(hold_id: uuid.UUID, user: User = Depends(current_user), session:
     release_expired(session, tier)
     session.refresh(hold)
     if hold.status == "paid":
-        raise HTTPException(409, "This hold is already paid and cannot be cancelled")
+        raise refused(session, 409, "This hold is already paid and cannot be cancelled")
     if hold.status == "active":
         hold.status = "cancelled"
         tier.available += hold.quantity
@@ -135,6 +108,7 @@ def mock_pay(hold_id: uuid.UUID, user: User = Depends(current_user), session: Se
     tier, hold = lock_hold(session, hold_id, user)
 
     if hold.status == "paid":  # paying twice returns the booking made the first time
+        answered_again(session)
         return booking_out(session, session.scalar(select(Booking).where(Booking.hold_id == hold.id)))
     release_expired(session, tier)
     session.refresh(hold)
@@ -142,7 +116,7 @@ def mock_pay(hold_id: uuid.UUID, user: User = Depends(current_user), session: Se
         session.commit()  # keep the places we just gave back
         raise HTTPException(410, "This hold has expired")
     if hold.status == "cancelled":
-        raise HTTPException(409, "This hold was cancelled")
+        raise refused(session, 409, "This hold was cancelled")
 
     base = tier.price_per_person * hold.quantity
     fee = fee_for(base)  # worked out here: the client never sends a price

@@ -115,6 +115,13 @@ class LedgerEntry(Base):
     __table_args__ = (UniqueConstraint("user_id", "source_type", "source_id", name="uq_ledger_user_source"),)
 
 
+class Counter(Base):
+    """A running count for the "Under the hood" page, for example how often a retry was answered."""
+    __tablename__ = "counters"
+    name: Mapped[str] = mapped_column(String(40), primary_key=True)
+    value: Mapped[int] = mapped_column(BigInteger)
+
+
 # ---- match experience booking. Money is always a whole number of paise, never a decimal. ----
 
 class Event(Base):

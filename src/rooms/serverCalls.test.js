@@ -4,7 +4,7 @@ import currentOdds from '../data/ipl-context-odds.json';
 import milestoneData from '../data/ipl-milestones.json';
 import { parseCricsheet } from '../match/cricsheet.js';
 import { decide } from '../match/milestones.js';
-import { answerFor, mergeScores, milestoneCallsAt, milestoneQuestions, nextOverQuestions, tallyFromServer } from './serverCalls.js';
+import { answerFor, mergeScores, milestoneCallsAt, milestoneQuestions, nextHostRefs, nextOverQuestions, tallyFromServer } from './serverCalls.js';
 import { createRoomSync } from './serverSync.js';
 
 const { info, events: log } = parseCricsheet(match);
@@ -68,6 +68,13 @@ describe('questions and answers', () => {
   it('counts how many in the room were right', () => {
     const windows = [{ ref: 'next:1-15:runs', choice_counts: { b15: 2, u10: 1 } }];
     expect(tallyFromServer(windows, { id: '1-15', kind: 'death' }, death(1, 15, 16))).toEqual({ runs: { right: 2, total: 3 } });
+  });
+});
+
+describe('who takes over as host', () => {
+  it('is whoever is online, earliest first, never me', () => {
+    const members = [{ id: 'me', online: true }, { id: 'gone', online: false }, { id: 'ann', online: true }, { id: 'bob', online: true }];
+    expect(nextHostRefs(members, 'me')).toEqual(['ann', 'bob']);
   });
 });
 
@@ -164,5 +171,50 @@ describe('room sync', () => {
     server.api.request = real;
     await t.tick([]);
     expect(t.published).toEqual(['r1']);
+  });
+
+  /** The same server, with a leaderboard that knows who is host. */
+  function roomWithRoles(hostRef) {
+    const server = fakeServer();
+    const real = server.api.request;
+    const roles = { host: hostRef };
+    server.api.session = async () => ({ userId: 'user-p1' });
+    server.api.request = async (method, path, options) => {
+      const reply = await real(method, path, options);
+      if (path.endsWith('/host')) roles.host = options.body.player_ref;
+      if (!path.endsWith('/leaderboard')) return reply;
+      return ['p1', 'p2'].map((ref) => ({ user_id: `user-${ref}`, player_ref: ref, role: roles.host === ref ? 'host' : 'fan', by_type: {} }));
+    };
+    return { server, roles };
+  }
+
+  it('the host hands over to the next member on the server before leaving', async () => {
+    const { server } = roomWithRoles('p1');
+    const t = setup({ server });
+    await t.tick([]);
+    expect(await t.sync.handOver(['not-on-server', 'p2'])).toBe(true);
+    expect(t.sent.at(-1)).toMatchObject({ route: 'POST /rooms/r1/host', body: { player_ref: 'p2' } });
+    expect(t.sync.getState().host).toBe(false);
+    expect(await t.sync.handOver(['p2'])).toBe(false); // only a host can hand over
+  });
+
+  it('a fan has nothing to hand over', async () => {
+    const t = setup({ isHost: false });
+    await t.tick([], 'r1');
+    expect(await t.sync.handOver(['p2'])).toBe(false);
+    expect(t.routes().some((r) => r.endsWith('/host'))).toBe(false);
+  });
+
+  it('a member who is handed the role starts opening questions, without the backlog', async () => {
+    const { server, roles } = roomWithRoles('p2');
+    const t = setup({ isHost: false, server });
+    await t.tick(upTo(1, 0).slice(0, -1), 'r1');
+    expect(t.sync.getState().host).toBe(false);
+    roles.host = 'p1';
+    await t.tick(upTo(1, 0).slice(0, -1), 'r1');
+    expect(t.sync.getState().host).toBe(true);
+    await t.tick(upTo(1, 0).slice(0, -1), 'r1'); // notes where the match is now
+    await t.tick(upTo(1, 0), 'r1');
+    expect(t.windows.map((w) => w.ref)).toEqual(['next:1-1:runs', 'next:1-1:wicket', 'next:1-1:boundary']);
   });
 });

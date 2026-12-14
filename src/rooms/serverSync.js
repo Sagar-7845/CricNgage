@@ -33,6 +33,36 @@ export function createRoomSync({ api, code, me, matchId, feed, publishRoom, onCh
     }
   }
 
+  /** The host role can be handed to us, so read it from the leaderboard each round. */
+  async function followRole(board) {
+    const userId = (await api.session?.())?.userId;
+    const row = board.find((r) => r.user_id === userId);
+    if (!row) return;
+    const host = row.role === 'host';
+    if (host === state.host) return;
+    processed = null; // a new host starts from the ball on screen, never the backlog
+    toOpen = [];
+    set({ host });
+  }
+
+  /** Before leaving: give the host role to the first of `playerRefs` who is on the server.
+   *  Returns true if someone took it. A closed tab never gets this far. */
+  async function handOver(playerRefs) {
+    if (!state.host || !state.roomId) return false;
+    const onServer = new Set((state.board ?? []).map((r) => r.player_ref));
+    for (const playerRef of playerRefs) {
+      if (!onServer.has(playerRef)) continue;
+      try {
+        await api.request('POST', `/rooms/${state.roomId}/host`, { body: { player_ref: playerRef } });
+        set({ host: false });
+        return true;
+      } catch {
+        return false; // unreachable, or we are no longer the host: leaving goes ahead anyway
+      }
+    }
+    return false;
+  }
+
   /** Which questions have just become due? The same engines the screens use decide it. */
   function collect(events) {
     if (processed === null || events.length < processed) processed = events.length; // never the backlog
@@ -58,7 +88,7 @@ export function createRoomSync({ api, code, me, matchId, feed, publishRoom, onCh
       try {
         await api.request('POST', `/rooms/${state.roomId}/windows`, { body: { ...question, lock_seconds: seconds + GRACE_SECONDS } });
       } catch (e) {
-        if (e.status === 0) waiting.push({ ...question, until });
+        if (e.status === 0 || (e.status >= 502 && e.status <= 504)) waiting.push({ ...question, until });
         else throw e;
       }
     }
@@ -93,9 +123,10 @@ export function createRoomSync({ api, code, me, matchId, feed, publishRoom, onCh
       if (state.host) await settleDue(events, windows);
       const board = await api.request('GET', `/rooms/${state.roomId}/leaderboard`);
       set({ windows, board });
+      await followRole(board);
     } catch (e) {
       if (e.status === 403) set({ roomId: null, host: false }); // a new login: join again
-      if (e.status === 0) onNotice?.('The call server cannot be reached. Trying again.');
+      if (e.status === 0 || (e.status >= 502 && e.status <= 504)) onNotice?.('The call server is waking up or cannot be reached. Trying again.');
     } finally {
       working = false;
     }
@@ -114,7 +145,7 @@ export function createRoomSync({ api, code, me, matchId, feed, publishRoom, onCh
       } catch (e) {
         if (e.status === 409) return 'sent'; // this player already called it
         if (e.status === 423) return 'late';
-        if (e.status !== 0) return 'failed';
+        if (e.status !== 0 && !(e.status >= 502 && e.status <= 504)) return 'failed';
       }
       if (now() >= deadline) return 'late';
       await wait(RETRY_MS);
@@ -132,6 +163,7 @@ export function createRoomSync({ api, code, me, matchId, feed, publishRoom, onCh
   return {
     getState: () => state,
     tick,
+    handOver,
     /** A locked Next Over Call: `calls` is { runs?, wicket?, boundary? }. */
     sendNextOver: (windowId, calls, lockAt) => send(Object.entries(calls).map(([c, v]) => [nextOverRef(windowId, c), v]), lockAt),
     /** Locked Milestone calls: [{ windowId, id, choice }]. */

@@ -32,6 +32,11 @@ class JoinIn(BaseModel):
     player_ref: str | None = Field(default=None, min_length=1, max_length=64)
 
 
+class HandOverIn(BaseModel):
+    model_config = TRIM
+    player_ref: str = Field(min_length=1, max_length=64)  # who becomes host
+
+
 class RoomOut(BaseModel):
     id: uuid.UUID
     name: str
@@ -111,7 +116,12 @@ class LeaderRow(BaseModel):
     name: str
     points: int
     player_ref: str | None
+    role: str  # "host" or "fan"
     by_type: dict[str, int]  # the same points, split by the kind of question
+
+
+class LabIn(BaseModel):
+    attempts: int = Field(default=200, ge=1, le=500)
 
 
 # ---- match experience booking. Money fields are whole paise. ----

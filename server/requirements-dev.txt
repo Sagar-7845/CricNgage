@@ -1,0 +1,4 @@
+# for running the tests on your own computer
+-r requirements.txt
+pytest==9.2.0
+httpx==0.29.0

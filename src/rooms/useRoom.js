@@ -7,7 +7,7 @@ import { ballLabel, checkRate, prepareMessage, systemCards, visibleMessages } fr
 import { getRoomsDb } from './firebase.js';
 import { groupByTeam, memberList, shouldClaimHost } from './members.js';
 import * as api from './roomApi.js';
-import { SERVER_FEATURES, mergeScores, tallyFromServer } from './serverCalls.js';
+import { SERVER_FEATURES, mergeScores, nextHostRefs, tallyFromServer } from './serverCalls.js';
 import { useServerCalls } from './useServerCalls.js';
 import { aggregate, awardKey } from './scores.js';
 import { getFx } from '../fx/fx.js';
@@ -17,6 +17,7 @@ import { setNotice, setRoomConnected } from '../net/netStore.js';
 const HOST_GRACE_MS = 4000;
 const CARD_FRESH_MS = 15000;
 const LOW_DATA_SYNC_MS = 60000;
+const HAND_OVER_MS = 3000; // leaving never waits longer than this for a slow server
 
 export function useRoom({ code, identity, team }) {
   const db = getRoomsDb();
@@ -184,8 +185,12 @@ export function useRoom({ code, identity, team }) {
   );
 
   const leave = useCallback(async () => {
+    if (server.sync) {
+      // so the server's questions are still opened and scored after we have gone
+      await Promise.race([server.sync.handOver(nextHostRefs(members, me)), new Promise((r) => setTimeout(r, HAND_OVER_MS))]);
+    }
     await api.leaveRoom(db, code, me).catch(() => {});
-  }, [db, code, me]);
+  }, [db, code, me, members, server.sync]);
 
   return {
     code,

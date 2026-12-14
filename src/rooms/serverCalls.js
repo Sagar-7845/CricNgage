@@ -15,6 +15,10 @@ export const milestoneRef = (windowId, callId) => `ms:${windowId}:${callId}`;
 
 const clampPoints = (p) => Math.min(1000, Math.max(1, Math.round(Number.isFinite(p) ? p : 1000)));
 
+/** Who could take over as server host when `me` leaves: the other members who are online,
+ *  earliest joined first (the order the room hands over its replay controls). */
+export const nextHostRefs = (members, me) => members.filter((m) => m.online && m.id !== me).map((m) => m.id);
+
 /** The three questions of a Next Over Call window, with what each answer pays. */
 export function nextOverQuestions(window) {
   return categoriesFor(window.kind).map((c) => ({

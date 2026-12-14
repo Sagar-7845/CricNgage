@@ -14,6 +14,8 @@ import { loadRoomMemory, saveRoomMemory } from './rooms/preferences.js';
 import { createRoom, joinRoom } from './rooms/roomApi.js';
 import { useRoom } from './rooms/useRoom.js';
 import { useDemoRoom } from './demo/useDemoRoom.js';
+import { apiEnabled } from './api/config.js';
+import { hoodRoute } from './ops/ops.js';
 import { useRivalryTheme } from './theme/useRivalryTheme.js';
 import { loadTeam } from './match/preferences.js';
 import matchJson from './data/ipl-1529276.json';
@@ -21,6 +23,7 @@ import matchJson from './data/ipl-1529276.json';
 const TEAMS = matchJson.info.teams;
 
 const Intro = lazy(() => import('./components/intro/Intro.jsx')); // the opening shot loads only when it plays
+const HoodPage = lazy(() => import('./components/hood/HoodPage.jsx')); // hidden at #/hood, only with a server
 
 /** The landing screen, themed from the two teams and the team you back (if you chose one before). */
 function HomeThemed({ onLive, onDemo }) {
@@ -116,6 +119,28 @@ function RoomApp({ code, identity, team, onLeave }) {
  * app says "Rooms unavailable" and solo mode carries on as before.
  */
 export default function App() {
+  const hood = useHood();
+  if (!hood) return <Main />;
+  return (
+    <Suspense fallback={<Skeleton />}>
+      <HoodPage onClose={() => { window.location.hash = ''; }} />
+    </Suspense>
+  );
+}
+
+/** True while the address ends in #/hood and there is a server to look inside. */
+function useHood() {
+  const read = () => apiEnabled && hoodRoute(window.location.hash);
+  const [hood, setHood] = useState(read);
+  useEffect(() => {
+    const onHash = () => setHood(read());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  return hood;
+}
+
+function Main() {
   const available = roomsConfigured;
   const [identity, setIdentity] = useState(() => loadIdentity());
   const urlCode = useMemo(() => codeFromPath(window.location.pathname), []);
