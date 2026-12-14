@@ -1,0 +1,51 @@
+/* The Experiences tab. Tokens from theme.css only. */
+.exp, .exp-list, .skeleton { display: flex; flex-direction: column; gap: var(--space-3); }
+.exp { gap: var(--space-5); scroll-margin-top: calc(var(--space-7) * 3); } /* clear of the sticky score bar */
+.exp-card__actions .stepper { gap: var(--space-2); }
+.exp-list { list-style: none; margin: 0; padding: 0; }
+
+.exp-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--c-surface);
+  border-radius: var(--radius-m);
+  animation: exp-in var(--dur-flip) ease-out both;
+}
+.exp-card--button { width: 100%; min-height: var(--tap-min); border: 0; color: inherit; text-align: left; cursor: pointer; }
+.exp-card--button:hover { background: var(--c-surface-raised); }
+.exp-card--hold { border: 2px solid var(--c-accent); }
+.exp-card__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.exp-card__title { font-family: var(--font-display); font-weight: 800; font-size: 20px; line-height: 1.15; }
+.exp-card__price { font-family: var(--font-display); font-weight: 800; font-size: 20px; }
+.exp-card__price small, .exp-card__meta, .exp-mock, .exp-ticket__kicker { color: var(--c-chalk); font-size: 14px; }
+.exp-card__meta--out { color: var(--c-leather-text); font-weight: 700; }
+.exp-card__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.exp-back { align-self: flex-start; }
+
+.exp-timer { font-family: var(--font-display); font-weight: 800; font-size: 32px; font-variant-numeric: tabular-nums; }
+.exp-timer--low { color: var(--c-leather-text); }
+
+.fees { margin: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.fees div { display: flex; justify-content: space-between; gap: var(--space-3); }
+.fees dd { margin: 0; font-variant-numeric: tabular-nums; }
+.fees__total { border-top: 1px solid var(--c-line); padding-top: var(--space-2); font-weight: 700; }
+
+.exp-ticket__seats { font-family: var(--font-display); font-weight: 800; font-size: 24px; }
+
+.exp-notice { padding: var(--space-3) var(--space-4); background: var(--c-surface-raised); border-left: 4px solid var(--c-accent); border-radius: var(--radius-s); }
+.exp-notice--sold-out, .exp-notice--not-enough, .exp-notice--expired, .exp-notice--offline, .exp-notice--error { border-left-color: var(--c-leather-text); }
+
+.skeleton__row { height: 80px; border-radius: var(--radius-m); background: var(--c-surface); animation: skeleton-pulse 1.2s ease-in-out infinite; }
+
+@keyframes exp-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes skeleton-pulse { 50% { opacity: 0.5; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .exp-card, .skeleton__row { animation: none; }
+}
+.reduce-fx .exp-card, .reduce-fx .skeleton__row { animation: none; }
+
+/* Phones: a slightly smaller page title, so the header buttons stay on screen (matchday.css set 30px for every width). */
+@media (max-width: 559px) { .shell__title { font-size: 26px; } }

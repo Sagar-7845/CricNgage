@@ -32,7 +32,10 @@ export function createSyncedFeed(parsed, { serverNow, write, history = null, ove
 
   /** Work out where the room is now; publish only if something visible changed. */
   function refresh(force = false) {
-    const next = positionAt(source, replay, serverNow());
+    // Never step back: a ball already shown stays shown. The server's time for a write can turn out
+    // a little later than this phone estimated, and the call engines rely on the list only growing.
+    // (A room has no rewind control.)
+    const next = Math.max(position, positionAt(source, replay, serverNow()));
     if (next !== position || force) {
       if (next !== position) events = source.slice(0, next);
       position = next;
@@ -47,6 +50,16 @@ export function createSyncedFeed(parsed, { serverNow, write, history = null, ove
     const now = serverNow();
     const due = nextStepAt(source, replay, now);
     if (due !== null) timer = timers.setTimeout(() => refresh(), Math.max(0, due - now) + 5);
+  }
+
+  /**
+   * The host's controls. Nothing is written when nothing changes: writing restamps the time while
+   * keeping the old saved position, which would rewind the whole room to that ball.
+   */
+  function control(action) {
+    if (!canControl) return;
+    const next = controlReplay(source, replay, action, serverNow());
+    if (next !== replay) write(next);
   }
 
   return {
@@ -72,9 +85,9 @@ export function createSyncedFeed(parsed, { serverNow, write, history = null, ove
       canControl = value;
       emit();
     },
-    play: () => canControl && write(controlReplay(source, replay, { type: 'play' }, serverNow())),
-    pause: () => canControl && write(controlReplay(source, replay, { type: 'pause' }, serverNow())),
-    setSpeed: (speed) => canControl && write(controlReplay(source, replay, { type: 'speed', speed }, serverNow())),
+    play: () => control({ type: 'play' }),
+    pause: () => control({ type: 'pause' }),
+    setSpeed: (speed) => control({ type: 'speed', speed }),
     /** Server time at which the log reached `count` events (when that event was shown), or null. */
     emittedAt: (count) => reachedAt(source, replay, count),
     serverNow,

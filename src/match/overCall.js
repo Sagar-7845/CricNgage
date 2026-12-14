@@ -156,7 +156,7 @@ function verdictText(cat, choice, correct, outcome, kind = 'early') {
  * @returns {{ verdicts: Array, points: number }} one verdict per call made; points from correct ones only
  */
 export function settleCalls(calls, outcome, probs, kind = 'early') {
-  const right = answers(outcome);
+  const right = answers(outcome, kind);
   const verdicts = [];
   let points = 0;
   for (const cat of categoriesFor(kind)) {

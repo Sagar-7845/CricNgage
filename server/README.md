@@ -40,12 +40,14 @@ If the container already exists, `docker start cricngage-postgres` is enough for
 | Endpoint | Who | What it does |
 |---|---|---|
 | `POST /auth/guest` | anyone | New guest user and a token that lasts 60 minutes |
+| `POST /auth/refresh` | logged in | A fresh token for the same user, for up to 24 hours after the first login |
 | `POST /rooms` | logged in | Create a room; you become the host |
 | `POST /rooms/{id}/join` | logged in | Join as a fan |
 | `POST /rooms/{id}/windows` | host | Open a call window that locks after `lock_seconds` |
 | `POST /windows/{id}/calls` | member | Make a call; needs an `Idempotency-Key` header |
 | `POST /windows/{id}/close` | host | Lock the window early |
 | `POST /windows/{id}/settle` | host | Set the right answer and pay points once |
+| `GET /rooms/{id}/windows` | member | The questions, your answers, and how many picked each once locked |
 | `GET /rooms/{id}/leaderboard` | member | Ranked totals |
 | `GET /health` | anyone | Is the server up and the database reachable |
 
@@ -94,7 +96,15 @@ You cannot settle a window that is still open. Otherwise a host could publish th
 Every point is one row that says who, why and how much. A total is the sum of the rows, so it can never drift away from its history, and you can explain any score.
 
 ### Guest login with a short-lived JWT
-No passwords to store or leak. The token is signed with `JWT_SECRET`, so the server can trust it without keeping sessions. It expires after 60 minutes, and the algorithm is fixed on the server.
+No passwords to store or leak. The token is signed with `JWT_SECRET`, so the server can trust it without keeping sessions. It expires after 60 minutes, and the algorithm is fixed on the server. A token that still works can be swapped for a new one, so a long match does not turn you into a stranger; after 24 hours you log in again.
+
+### Which web pages may call the server (CORS)
+A browser only lets a page call another address if that server allows it. Pages on `localhost` are always allowed. List the others in `CORS_ORIGINS` (comma-separated), for example `https://your-site.vercel.app`. Then give the web app the server's address in `VITE_API_URL`. Both are public, not secrets.
+
+### What the web app adds to a room
+- A window can name every allowed answer and what each pays (`choice_points`), because a rare answer is worth more.
+- A window has a `ref`, the web app's name for the question, so opening it twice opens it once.
+- A member can give a `player_ref`, the web app's own player id, so the two leaderboards can be matched.
 
 ### Waiting in line for a database connection
 The first version froze under 600 requests: every worker thread was waiting for a database connection, while the requests holding connections were waiting for a thread. Now at most 40 requests (the number of connections) use the database at once, and the rest wait without holding a thread. A test sends 600 requests to check it.
@@ -184,11 +194,12 @@ Removing the "enough places left" rule makes the tests show a count of -113. Rem
 
 ## Limits (not built yet)
 
-- A choice is any text up to 50 characters; a window does not list its allowed answers.
+- A window opened with plain `points` accepts any text up to 50 characters; with `choice_points` only the listed answers.
 - The host decides the right answer. Nothing checks it against the match.
 - `ball_events` is ready, but no endpoint writes to it yet.
 - No rate limiting, so one person can create many guests.
 - Anyone who knows a room's id can join it.
-- A token cannot be refreshed or cancelled before it expires.
+- A token cannot be cancelled before it expires, and a stolen one could be renewed for up to 24 hours.
+- The host role in a room cannot be handed to someone else.
 - The limit of 40 connections is per server process. Running several processes needs a smaller number each, or a connection pooler.
 - Not deployed.

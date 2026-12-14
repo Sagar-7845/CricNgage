@@ -62,7 +62,7 @@ import { PlayPage } from './components/pages/PlayPage.jsx';
 import { CallsPage } from './components/pages/CallsPage.jsx';
 import { RoomPage } from './components/pages/RoomPage.jsx';
 import { CollapsiblePanel, SidePanel } from './components/pages/SidePanel.jsx';
-import { IconCalls, IconHome, IconMatch, IconMoments, IconPlay, IconRoom } from './components/icons.jsx';
+import { IconCalls, IconHome, IconMatch, IconMoments, IconPlay, IconRoom, IconTicket } from './components/icons.jsx';
 import { CallVerdict } from './components/call/CallVerdict.jsx';
 import { CallPrompt, NextOverCallSheet } from './components/room/NextOverCall.jsx';
 import { OverResult } from './components/room/OverResult.jsx';
@@ -82,9 +82,13 @@ import { RoomDuelScreen } from './components/rooms/RoomDuelScreen.jsx';
 import { RoomPanel } from './components/rooms/RoomPanel.jsx';
 import { DemoRoomPanel } from './components/rooms/DemoRoomPanel.jsx';
 import { RoomsPanel } from './components/rooms/RoomEntry.jsx';
+import { apiEnabled } from './api/config.js';
+import { Skeleton } from './components/experiences/Skeleton.jsx';
 import { contestTitle, momentCopy } from './components/room/moments.js';
 
 const VISIBLE_MOMENTS = 3;
+// The booking screens load only when the tab is opened (and only exist when a server is set).
+const ExperiencesPage = lazy(() => import('./components/experiences/ExperiencesPage.jsx'));
 
 /**
  * The match companion. `session` is null when playing solo; in a room it is the room (see
@@ -203,6 +207,14 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
       session.writeCalls(p.id, p.calls, p.lockAt);
     }
   }, [calls.pending, session]);
+  const writtenMilestones = useRef(new Set());
+  useEffect(() => {
+    if (!session?.writeMilestones) return;
+    const locked = milestones.live.filter((c) => !writtenMilestones.current.has(`${c.windowId}:${c.id}`));
+    if (locked.length === 0) return;
+    locked.forEach((c) => writtenMilestones.current.add(`${c.windowId}:${c.id}`));
+    session.writeMilestones(locked);
+  }, [milestones.live, session]);
   const awardedCalls = useRef(new Set());
   useEffect(() => {
     for (const h of calls.history) {
@@ -244,7 +256,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
   // Verdict pop-up: shown once for each settled over, never during a duel.
   const [seenVerdicts, setSeenVerdicts] = useState([]);
   const latest = calls.history[0];
-  const crowd = session && latest ? tallyCalls(session.calls?.[latest.id], overOutcome(events, latest.innings, latest.over), latest.kind) : null;
+  const crowd = session && latest ? session.crowdFor?.(latest) ?? tallyCalls(session.calls?.[latest.id], overOutcome(events, latest.innings, latest.over), latest.kind) : null;
   // Toss Call, settled once the match starts.
   const started = events.length > 0 || status.playing;
   const [pre, setPre] = useState(() => (session ? loadPrematch(session.code) : loadPrematch('solo')));
@@ -599,7 +611,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
           bp={bp}
           page={page}
           onPage={setPage}
-          title={{ match: 'Match centre', play: 'Play', moments: 'Moments', calls: 'Calls', room: session?.demo ? 'Demo room' : 'Room' }[page]}
+          title={{ match: 'Match centre', play: 'Play', moments: 'Moments', calls: 'Calls', room: session?.demo ? 'Demo room' : 'Room', experiences: 'Experiences' }[page]}
           onSettings={openSettings}
           banner={demoBar}
           bug={bp !== 'wide' ? <ScoreBug sb={sb} status={status} delayed={scoreDelayed} /> : null}
@@ -610,6 +622,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
             { id: 'moments', label: 'Moments', icon: <IconMoments /> },
             { id: 'calls', label: 'Calls', icon: <IconCalls /> },
             { id: 'room', label: 'Room', icon: <IconRoom />, badge: unread, badgeLabel: `${unread} unread` },
+            ...(apiEnabled ? [{ id: 'experiences', label: 'Experiences', icon: <IconTicket /> }] : []),
           ]}
           headerExtra={
             <>
@@ -680,6 +693,11 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
             <PlayPage moments={visibleMoments} team={team} events={events} onMoment={onMoment} onDismiss={(m) => setDismissed((d) => [...d, m.id])} onSolo={() => setScreen({ name: 'solo' })} />
           )}
           {page === 'moments' && <MomentsPage moments={catchup.all} captionOf={catchup.captionOf} onOpen={catchup.openFrom} />}
+          {page === 'experiences' && (
+            <Suspense fallback={<Skeleton />}>
+              <ExperiencesPage />
+            </Suspense>
+          )}
           {page === 'calls' && <CallsPage ledger={ledger} calls={calls} milestones={feed.milestoneData ? milestones : null} openNow={openNow} />}
           {page === 'room' && (
             <RoomPage

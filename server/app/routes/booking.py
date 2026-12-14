@@ -39,7 +39,10 @@ def booking_out(session: Session, booking: Booking) -> BookingOut:
     seats = session.scalars(
         select(BookingSeat.seat_no).where(BookingSeat.booking_id == booking.id).order_by(BookingSeat.seat_no)
     ).all()
+    tier = session.get(Tier, booking.tier_id)
+    event = session.get(Event, tier.event_id)
     return BookingOut(
+        tier_name=tier.name, event_name=event.name, venue=event.venue, starts_at=event.starts_at,
         id=booking.id, tier_id=booking.tier_id, quantity=booking.quantity, base_paise=booking.base_paise,
         fee_paise=booking.fee_paise, total_paise=booking.total_paise, status=booking.status, seats=seats,
     )

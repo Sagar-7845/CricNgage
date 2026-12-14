@@ -87,6 +87,9 @@ export function subscribeRoom(db, code, on) {
 export const writeReplay = (db, code, state) =>
   set(at(db, code, 'replay'), { position: state.position, speed: state.speed, playing: state.playing, at: serverTimestamp() });
 
+/** Where the server's copy of this room is (only when a server is set). The first write wins. */
+export const linkServerRoom = (db, code, id) => runTransaction(at(db, code, 'meta/serverRoom'), (cur) => cur ?? id);
+
 /** Take over as host, but only if `from` is still the host. */
 export const claimHost = (db, code, from, me) =>
   runTransaction(at(db, code, 'meta/hostId'), (cur) => (cur === from ? me : undefined));

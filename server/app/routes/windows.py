@@ -54,6 +54,8 @@ def make_call(
 
     if is_locked(session, window):
         raise HTTPException(423, "This call window is locked")
+    if window.choice_points and body.choice not in window.choice_points:
+        raise HTTPException(422, "That is not one of the answers for this question")
 
     # "insert, unless this user already has a call here". When many identical requests
     # arrive together, the database lets exactly one of them insert.
@@ -92,15 +94,18 @@ def settle_window(window_id: uuid.UUID, body: SettleIn, user: User = Depends(cur
     if window.status != "settled":
         if not is_locked(session, window):
             raise HTTPException(409, "The window is still open: close it or wait for the lock time")
+        if window.choice_points and body.correct_choice not in window.choice_points:
+            raise HTTPException(422, "That is not one of the answers for this question")
         window.status = "settled"
         window.correct_choice = body.correct_choice
         winners = session.scalars(
             select(Call.user_id).where(Call.window_id == window_id, Call.choice == body.correct_choice)
         ).all()
+        points = window.choice_points[body.correct_choice] if window.choice_points else window.points
         if winners:
             rows = [
                 {"user_id": winner, "room_id": window.room_id, "source_type": "call_window",
-                 "source_id": window_id, "points": window.points}
+                 "source_id": window_id, "points": points}
                 for winner in winners
             ]
             # the unique constraint is a second safety net against paying twice
