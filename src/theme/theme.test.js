@@ -47,6 +47,14 @@ describe('Floodlit Rivalry contrast (WCAG AA)', () => {
   it('the Mumbai gold works as small text on the base', () => {
     expect(ratio(token('--c-mi-gold'), token('--c-surface'))).toBeGreaterThanOrEqual(AA);
   });
+  it('every text colour on the white ticket reads on the paper, and white reads on the stamps', () => {
+    for (const ink of ['--c-ticket-ink', '--c-ticket-muted', '--c-ticket-paid', '--c-ticket-warn', '--c-ticket-held']) {
+      expect(ratio(token(ink), token('--c-ticket-paper'))).toBeGreaterThanOrEqual(AA);
+    }
+    for (const stamp of ['--c-ticket-paid', '--c-ticket-warn', '--c-ticket-held']) {
+      expect(ratio(token('--c-ticket-paper'), token(stamp))).toBeGreaterThanOrEqual(AA);
+    }
+  });
 });
 
 describe('rivalry theme', () => {

@@ -172,3 +172,49 @@ class BookingOut(BaseModel):
     venue: str
     starts_at: datetime
     payment: str = "MOCK payment: no money was taken"
+    reference: str  # the code on the ticket and in its QR code
+    guest_name: str  # the name of the guest who booked, shown on their own ticket
+
+
+class TicketCheck(BaseModel):
+    """What the QR code's page may show to anyone holding the reference: no name, no price."""
+    reference: str
+    event_name: str
+    venue: str
+    starts_at: datetime
+    tier_name: str
+    seats: list[int]
+    quantity: int
+    paid: bool
+
+
+class FindIn(BaseModel):
+    model_config = TRIM
+    reference: str = Field(min_length=1, max_length=20)
+    name: str = Field(min_length=1, max_length=20)
+
+
+class TicketRow(BaseModel):
+    """One line of "My tickets": a paid booking, a hold waiting for payment, or an expired hold."""
+    status: str  # "paid" | "held" | "expired"
+    created_at: datetime
+    event_name: str
+    venue: str
+    starts_at: datetime
+    tier_name: str
+    quantity: int
+    hold_id: uuid.UUID
+    expires_at: datetime
+    ticket: BookingOut | None  # only for a paid booking
+
+
+class ProfileOut(BaseModel):
+    user_id: uuid.UUID
+    name: str
+    # every point this guest has won on the server: the sum of their ledger rows, in all rooms
+    points: int
+
+
+class RenameIn(BaseModel):
+    model_config = TRIM
+    name: str = Field(min_length=1, max_length=20)

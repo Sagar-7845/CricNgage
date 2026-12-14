@@ -1,0 +1,201 @@
+/* Tickets, the ticket check page and the profile chip. Tokens from theme.css only.
+   (In the masks below, "black" is not a colour on screen: it means "keep this part".) */
+
+/* ---- the paper ticket ---- */
+.exp-ticket { max-width: 440px; width: 100%; margin-inline: auto; }
+.ticket {
+  --notch: 14px;
+  display: flex;
+  flex-direction: column;
+  color: var(--c-ticket-ink);
+  animation: exp-in var(--dur-flip) ease-out both;
+}
+.ticket__main, .ticket__stub { background: var(--c-ticket-paper); padding: var(--space-5) var(--space-5) var(--space-4); }
+/* two half-circle notches cut into each side where the ticket tears */
+.ticket__main {
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+  -webkit-mask: radial-gradient(circle var(--notch) at 0 100%, transparent 98%, black) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% 100%, transparent 98%, black) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle var(--notch) at 0 100%, transparent 98%, black) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% 100%, transparent 98%, black) right / 51% 100% no-repeat;
+}
+.ticket__stub {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  padding-top: var(--space-5);
+  border-radius: 0 0 var(--radius-m) var(--radius-m);
+  -webkit-mask: radial-gradient(circle var(--notch) at 0 0, transparent 98%, black) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% 0, transparent 98%, black) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle var(--notch) at 0 0, transparent 98%, black) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% 0, transparent 98%, black) right / 51% 100% no-repeat;
+}
+/* the perforation: a dashed tear line between the notches */
+.ticket__stub::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(var(--notch) + var(--space-1));
+  right: calc(var(--notch) + var(--space-1));
+  border-top: 2px dashed var(--c-ticket-line);
+}
+
+.ticket__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.ticket__brand { font-family: var(--font-display); font-weight: 800; font-size: 18px; letter-spacing: 0.02em; }
+.ticket__stamp {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-s);
+  color: var(--c-ticket-paper);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 16px;
+  transform: rotate(-3deg);
+}
+.ticket__stamp--paid { background: var(--c-ticket-paid); }
+.ticket__stamp--held { background: var(--c-ticket-held); }
+.ticket__stamp--expired { background: var(--c-ticket-warn); }
+.ticket__kicker { margin: var(--space-3) 0 0; color: var(--c-ticket-muted); font-size: 13px; }
+.ticket__event { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 30px; line-height: 1.05; }
+.ticket__where { margin: var(--space-1) 0 0; color: var(--c-ticket-muted); font-size: 15px; }
+
+.ticket__fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3) var(--space-4);
+  margin: var(--space-4) 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--c-ticket-line);
+}
+.ticket__field dt { color: var(--c-ticket-muted); font-size: 12px; }
+.ticket__field dd { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 20px; overflow-wrap: anywhere; }
+.ticket__field--wide { grid-column: 1 / -1; }
+.ticket__field--wide dd { font-size: 28px; }
+
+.ticket__qr { width: 120px; height: 120px; flex: none; }
+.ticket__qr--wait { display: block; border-radius: var(--radius-s); background: var(--c-ticket-line); }
+.ticket__qr-paper { fill: var(--c-ticket-paper); }
+.ticket__qr-ink { fill: var(--c-ticket-ink); }
+.ticket__ref { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; flex: 1 1 160px; }
+.ticket__ref-label { color: var(--c-ticket-muted); font-size: 12px; }
+.ticket__ref-code { font-family: var(--font-display); font-weight: 800; font-size: 26px; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+.ticket__check { display: inline-flex; align-items: center; min-height: var(--tap-min); color: var(--c-ticket-ink); font-size: 14px; font-weight: 700; }
+.ticket__check:focus-visible { outline: 3px solid var(--c-ticket-ink); outline-offset: 2px; }
+.ticket__note { margin: 0; color: var(--c-ticket-muted); font-size: 15px; }
+.ticket__demo {
+  flex-basis: 100%;
+  margin: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--c-ticket-line);
+  color: var(--c-ticket-warn);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+.exp-receipt .group__title { margin: 0; }
+
+/* ---- My tickets and Find my booking ---- */
+.my-ticket__status { padding: 2px var(--space-2); border-radius: var(--radius-s); font-size: 13px; font-weight: 700; background: var(--c-surface-raised); }
+.my-ticket__status--paid { color: var(--c-ok); }
+.my-ticket__status--held { color: var(--c-accent-text); }
+.my-ticket__status--expired { color: var(--c-leather-text); }
+.find-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.find-form__field { display: flex; flex-direction: column; gap: var(--space-1); font-size: 14px; color: var(--c-chalk); }
+.find-form__field .field { color: var(--c-cream); }
+.find-form .exp-notice { margin: 0; }
+
+/* ---- the ticket check page (/verify/REF) ---- */
+.verify { display: flex; flex-direction: column; gap: var(--space-4); max-width: 480px; margin-inline: auto; padding: var(--space-6) var(--space-4); }
+.verify__brand { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 26px; }
+.verify__ref { margin: 0; color: var(--c-chalk); font-variant-numeric: tabular-nums; }
+.verify__card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-5); border-radius: var(--radius-m); background: var(--c-ticket-paper); color: var(--c-ticket-ink); border-left: 8px solid var(--c-ticket-paid); }
+.verify__card p { margin: 0; }
+.verify__card--bad { border-left-color: var(--c-ticket-warn); }
+.verify__verdict { font-family: var(--font-display); font-weight: 800; font-size: 28px; color: var(--c-ticket-paid); }
+.verify__card--bad .verify__verdict { color: var(--c-ticket-warn); }
+.verify__event { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 22px; }
+.verify__seats { font-weight: 700; }
+.verify__demo { margin: 0; color: var(--c-leather-text); font-weight: 700; text-align: center; }
+
+/* ---- the profile chip in the top bar ---- */
+.profile-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  max-width: 180px;
+  padding: 0 var(--space-3) 0 var(--space-1);
+  border: 1px solid var(--c-card-edge);
+  border-radius: 999px;
+  background: var(--c-card);
+  color: var(--c-cream);
+  cursor: pointer;
+  text-align: left;
+}
+.profile-chip:hover { background: var(--c-card-raised); }
+.profile-chip__avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--c-me);
+  color: var(--c-me-ink);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 18px;
+}
+.profile-chip__avatar--big { width: 56px; height: 56px; font-size: 28px; }
+.profile-chip__text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.profile-chip__name, .profile-chip__rank { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-chip__name { font-weight: 700; font-size: 14px; }
+.profile-chip__rank { color: var(--c-chalk); font-size: 12px; }
+.profile-chip__more { display: none; color: var(--c-chalk); }
+/* phones: the chip is a slim full-width row under the header (AppShell `account`) */
+.shell__account { padding: 0 var(--space-4); margin: calc(var(--space-2) * -1) 0 var(--space-4); }
+.shell__account .profile-chip { width: 100%; max-width: none; border-radius: var(--radius-m); padding-right: var(--space-3); }
+.shell__account .profile-chip__text { flex: 1; flex-direction: row; align-items: baseline; gap: var(--space-2); }
+.shell__account .profile-chip__more { display: inline-flex; }
+
+.profile-sheet__body { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5) var(--space-4); }
+.profile-sheet__head { display: flex; align-items: center; gap: var(--space-3); }
+.profile-sheet__name { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 26px; overflow-wrap: anywhere; }
+.profile-sheet__rank { margin: 0; color: var(--c-accent-text); font-weight: 700; }
+.profile-sheet__note { margin: 0; color: var(--c-chalk); font-size: 14px; }
+.profile-sheet__note strong { color: var(--c-cream); }
+.profile-sheet .exp-notice { margin: 0; }
+
+.ladder__steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.ladder__step { display: flex; flex-direction: column; padding: var(--space-2); border-radius: var(--radius-s); background: var(--c-surface); border: 1px solid transparent; }
+.ladder__step--done { background: var(--c-surface-raised); }
+.ladder__step--me { border-color: var(--c-accent-text); }
+.ladder__name { font-weight: 700; font-size: 13px; }
+.ladder__min { color: var(--c-chalk); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ladder__next { margin: var(--space-2) 0 0; color: var(--c-chalk); font-size: 14px; }
+
+.profile-menu { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--c-line); }
+.profile-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-bottom: 1px solid var(--c-line);
+  background: none;
+  color: var(--c-cream);
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+.profile-menu__item span:not(.profile-menu__glyph) { flex: 1; }
+.profile-menu__item--danger { color: var(--c-leather-text); }
+.profile-menu__glyph { width: 20px; font-family: var(--font-display); font-weight: 800; text-align: center; }
+.profile-confirm { display: flex; flex-direction: column; gap: var(--space-3); }
+.profile-confirm p { margin: 0; }
+
+@media (prefers-reduced-motion: reduce) { .ticket { animation: none; } }
+.reduce-fx .ticket { animation: none; }

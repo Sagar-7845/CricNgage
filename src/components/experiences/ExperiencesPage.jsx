@@ -2,16 +2,17 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { api, waker } from '../../api/index.js';
 import { secondsLeft } from '../../experiences/booking.js';
-import { createBookingStore } from '../../experiences/store.js';
+import { bookingStore, profile, takeTicketsRequest } from '../../profile/shared.js';
 import { ServerChip, ServerWaiting } from './ServerStatus.jsx';
-import { EventList, HoldCard, Notice, TicketList, TicketView, TierList } from './views.jsx';
-
-let shared = null; // one store for the whole visit, so switching tabs keeps your place
+import { EventList, FindBooking, HoldCard, MyTickets, Notice, TicketView, TierList } from './views.jsx';
 
 export default function ExperiencesPage() {
-  const [store] = useState(() => (shared ??= createBookingStore({ api })));
+  // signing out makes a new booking store, so read it again whenever the profile changes
+  useSyncExternalStore(profile.subscribe, profile.getState);
+  const store = bookingStore();
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const [, setTick] = useState(0);
+  const [row, setRow] = useState(null); // a held or expired row of "My tickets" on screen
 
   const server = useSyncExternalStore(waker.subscribe, waker.getState);
   const awake = server.status === 'ready';
@@ -45,7 +46,18 @@ export default function ExperiencesPage() {
     if (state.message) top.current?.scrollIntoView({ block: 'start' });
   }, [state.message]);
 
+  // "My tickets" from the profile menu: scroll to the list once the page is drawn
+  const ticketsAsked = useRef(takeTicketsRequest());
+  useEffect(() => {
+    if (ticketsAsked.current && state.events) {
+      ticketsAsked.current = false;
+      document.getElementById('my-tickets')?.scrollIntoView({ block: 'start' });
+    }
+  }, [state.events]);
+
   if (state.ticket) return <TicketView ticket={state.ticket} onClose={store.closeTicket} />;
+  if (row) return <TicketView row={row} onClose={() => setRow(null)} />;
+  const open = (r) => (r.ticket ? store.showTicket(r.ticket) : setRow(r));
   return (
     <div className="exp" ref={top}>
       <ServerChip status={server.status} />
@@ -63,7 +75,8 @@ export default function ExperiencesPage() {
               <h2 id="exp-h" className="group__title">Match day experiences</h2>
               <EventList events={state.events} onOpen={store.openEvent} />
             </section>
-            <TicketList tickets={state.tickets} onShow={store.showTicket} />
+            <MyTickets rows={state.mine} onOpen={open} />
+            <FindBooking busy={state.busy} found={state.found} onFind={store.find} />
           </>
         )
       )}

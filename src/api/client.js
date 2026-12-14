@@ -117,9 +117,17 @@ export function createApiClient({ baseUrl, fetchImpl = (...a) => globalThis.fetc
     }
   }
 
+  /** Forget this guest and log in as a brand new one. The old guest's token is simply dropped. */
+  async function signOut() {
+    if (loggingIn) await loggingIn.catch(() => null); // let a login already on its way finish first
+    save(null);
+    return session();
+  }
+
   return {
     request,
     session,
+    signOut,
     /** A request without a login: the wake-up ping, and the pages that use their own key. */
     open: send,
     setName: (name) => {

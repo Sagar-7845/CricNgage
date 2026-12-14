@@ -4,7 +4,7 @@
     python smoke.py https://your-server.onrender.com
 
 It needs only Python (no packages). It creates real data on that server: two guests, one room,
-one question and one MOCK booking of the cheapest place."""
+one question and one MOCK booking of the cheapest place, then checks that booking's reference."""
 import json
 import sys
 import time
@@ -90,6 +90,15 @@ def main(root: str) -> int:
             raise Failed("the booking is not in my tickets")
         return f"seat {state['booking']['seats'][0]}, {state['booking']['tier_name']}"
 
+    def verify():
+        reference = state["booking"].get("reference")
+        if not reference:
+            raise Failed("the booking has no reference: is migration 0005 deployed?")
+        checked = request(root, "GET", f"/tickets/verify/{reference}")  # no login, like a phone scanning the QR
+        if not checked["paid"] or checked["seats"] != state["booking"]["seats"]:
+            raise Failed("the check page does not match the booking")
+        return f"reference {reference} is a valid paid ticket"
+
     def create_room():
         room = request(root, "POST", "/rooms", state["host"], body={"name": "Smoke", "match_id": "smoke"})
         state["room"] = room["id"]
@@ -123,7 +132,7 @@ def main(root: str) -> int:
         return "Smoke fan leads with 10 points"
 
     steps = [("guest login", guest_login), ("list events", list_events), ("hold", hold), ("pay", pay),
-             ("ticket", ticket), ("create room", create_room), ("open window", open_window), ("call", call),
+             ("ticket", ticket), ("verify ticket", verify), ("create room", create_room), ("open window", open_window), ("call", call),
              ("settle", settle), ("leaderboard", leaderboard)]
     failed = False
     for name, work in steps:

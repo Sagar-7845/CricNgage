@@ -2,6 +2,7 @@
 // A small store with no React in it, so it can be tested with a pretend server. The screens
 // read `getState()` and call the actions.
 import { newKey } from '../api/client.js';
+import { cleanRef, lookupProblem } from '../tickets/ticket.js';
 import * as say from './booking.js';
 
 export const HOLD_KEY = 'cricngage.hold'; // so a refresh does not lose your held places
@@ -12,6 +13,8 @@ export function createBookingStore({ api, storage = globalThis.localStorage, mak
     event: null, // the event whose tiers are on screen
     tiers: null,
     tickets: [],
+    mine: null, // "My tickets": paid, held and expired, newest first (null until loaded)
+    found: null, // { kind, text } after a "Find my booking" that did not find one
     hold: readHold(),
     ticket: null, // the ticket on screen
     busy: null, // 'load' | 'hold' | 'cancel' | 'pay'
@@ -59,8 +62,31 @@ export function createBookingStore({ api, storage = globalThis.localStorage, mak
       const [events, tickets] = [await api.request('GET', '/events'), await api.request('GET', '/bookings/me')];
       set({ events, tickets, busy: null });
       checkExpiry();
+      loadMine();
     } catch (e) {
       set({ busy: null, failed: true, message: say.problem(e) });
+    }
+  }
+
+  /** "My tickets". A failure here is quiet: the rest of the page still works. */
+  async function loadMine() {
+    try {
+      const mine = await api.request('GET', '/tickets/me');
+      if (Array.isArray(mine)) set({ mine });
+    } catch {
+      // keep the last list on screen
+    }
+  }
+
+  /** Find a ticket from any device: the reference and the guest's name must both match. */
+  async function find(reference, name) {
+    if (state.busy) return;
+    set({ busy: 'find', found: null });
+    try {
+      const ticket = await api.open('POST', '/tickets/find', { body: { reference: cleanRef(reference), name: String(name ?? '').trim() } });
+      set({ busy: null, ticket });
+    } catch (e) {
+      set({ busy: null, found: lookupProblem(e) });
     }
   }
 
@@ -89,6 +115,7 @@ export function createBookingStore({ api, storage = globalThis.localStorage, mak
         hold: { id: hold.id, quantity: hold.quantity, expiresAt: hold.expires_at, tierName: tier.name, eventName: state.event.name, price: tier.price_per_person },
       });
       reloadTiers();
+      loadMine();
     } catch (e) {
       if (e.status !== 0) pendingKey = null; // the server answered: the next try is a new request
       let message = say.problem(e);
@@ -106,6 +133,7 @@ export function createBookingStore({ api, storage = globalThis.localStorage, mak
   function dropHold(message) {
     set({ busy: null, hold: null, message });
     reloadTiers();
+    loadMine();
   }
 
   /** Called every second by the screen. */
@@ -133,6 +161,7 @@ export function createBookingStore({ api, storage = globalThis.localStorage, mak
       const ticket = await api.request('POST', `/holds/${state.hold.id}/pay`);
       set({ busy: null, hold: null, ticket, tickets: [...state.tickets.filter((t) => t.id !== ticket.id), ticket] });
       reloadTiers();
+      loadMine();
     } catch (e) {
       if ([403, 404, 409, 410].includes(e.status)) dropHold(say.expired());
       else set({ busy: null, message: say.problem(e) }); // keep the hold: try again
@@ -152,6 +181,8 @@ export function createBookingStore({ api, storage = globalThis.localStorage, mak
     cancel,
     pay,
     checkExpiry,
+    loadMine,
+    find,
     showTicket: (ticket) => set({ ticket, message: null }),
     closeTicket: () => set({ ticket: null }),
   };
