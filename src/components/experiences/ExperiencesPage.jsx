@@ -2,13 +2,16 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { api, waker } from '../../api/index.js';
 import { secondsLeft } from '../../experiences/booking.js';
-import { bookingStore, profile, takeTicketsRequest } from '../../profile/shared.js';
+import { bookingStore, openProfile, profile, takeTicketsRequest } from '../../profile/shared.js';
+import { NameForm } from '../profile/AccountForms.jsx';
+import { ResponsiveSheet } from '../ui/ResponsiveSheet.jsx';
 import { ServerChip, ServerWaiting } from './ServerStatus.jsx';
 import { EventList, FindBooking, HoldCard, MyTickets, Notice, TicketView, TierList } from './views.jsx';
 
-export default function ExperiencesPage() {
+/** askName: ask a guest still called "Guest" for a display name (live app; not the Demo Tour) */
+export default function ExperiencesPage({ askName = false }) {
   // signing out makes a new booking store, so read it again whenever the profile changes
-  useSyncExternalStore(profile.subscribe, profile.getState);
+  const me = useSyncExternalStore(profile.subscribe, profile.getState);
   const store = bookingStore();
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const [, setTick] = useState(0);
@@ -23,7 +26,8 @@ export default function ExperiencesPage() {
   }, []);
   useEffect(() => {
     if (awake) store.load();
-  }, [store, awake]);
+    if (awake && askName) profile.load(); // is this guest still called "Guest"?
+  }, [store, awake, askName]);
 
   // a request did not get through: check whether the server has gone back to sleep
   useEffect(() => {
@@ -55,11 +59,35 @@ export default function ExperiencesPage() {
     }
   }, [state.events]);
 
+  const nameSheet = (
+    <ResponsiveSheet
+      open={askName && me.askName}
+      onOpenChange={(o) => !o && profile.answerName(null)}
+      title="Choose a display name"
+      className="profile-sheet"
+    >
+      <div className="profile-sheet__body">
+        <p className="profile-sheet__name" aria-hidden="true">What should we call you?</p>
+        {me.message?.kind === 'error' && <p className="exp-notice exp-notice--error" aria-live="polite">{me.message.text}</p>}
+        <NameForm
+          busy={me.busy === 'rename'}
+          onSave={(n) => profile.answerName(n)}
+          onSkip={() => profile.answerName(null)}
+          onSignIn={() => {
+            profile.answerName(null);
+            openProfile('signin');
+          }}
+        />
+      </div>
+    </ResponsiveSheet>
+  );
+
   if (state.ticket) return <TicketView ticket={state.ticket} onClose={store.closeTicket} />;
   if (row) return <TicketView row={row} onClose={() => setRow(null)} />;
   const open = (r) => (r.ticket ? store.showTicket(r.ticket) : setRow(r));
   return (
     <div className="exp" ref={top}>
+      {nameSheet}
       <ServerChip status={server.status} />
       {/* while the server is waking, the panel below says so: no second "cannot reach" line */}
       <Notice message={!awake && state.message?.kind === 'offline' ? null : state.message} />

@@ -7,9 +7,12 @@ import time
 
 import pytest
 
+from tests.guard import test_database_problem
+
 test_url = os.environ.get("TEST_DATABASE_URL", "")
-if not test_url:
-    pytest.exit("Set TEST_DATABASE_URL to run the tests", returncode=1)
+# first of all, before anything connects: only a database on this computer (tests/guard.py)
+if problem := test_database_problem(test_url):
+    pytest.exit(problem, returncode=1)
 if test_url == os.environ.get("DATABASE_URL"):
     pytest.exit("TEST_DATABASE_URL must not equal DATABASE_URL: the tests empty every table", returncode=1)
 os.environ["DATABASE_URL"] = test_url  # from here on, the app and Alembic use the test database
@@ -27,7 +30,7 @@ from app.db import get_engine  # noqa: E402
 from app.main import app  # noqa: E402
 
 SERVER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TABLES = "counters, booking_seats, bookings, holds, tiers, events, ledger_entries, calls, call_windows, ball_events, room_members, rooms, users"
+TABLES = "login_failures, counters,booking_seats, bookings, holds, tiers, events, ledger_entries, calls, call_windows, ball_events, room_members, rooms, users"
 
 
 @pytest.fixture(scope="session", autouse=True)

@@ -4,8 +4,12 @@
     python smoke.py https://your-server.onrender.com
 
 It needs only Python (no packages). It creates real data on that server: two guests, one room,
-one question and one MOCK booking of the cheapest place, then checks that booking's reference."""
+one question and one MOCK booking of the cheapest place, then checks that booking's reference.
+Last, it saves the fan as an account (a random smoke_ username and password, never printed) and
+signs in to it again with no token, checking the same user, ticket and points come back.
+Each run adds 2 failed sign-ins to the counters of this computer's address (the limit is 20)."""
 import json
+import secrets
 import sys
 import time
 import urllib.error
@@ -131,9 +135,42 @@ def main(root: str) -> int:
             raise Failed(f"expected Smoke fan with 10 points, got {top['name']} with {top['points']}")
         return "Smoke fan leads with 10 points"
 
+    def save_account():
+        # a new random username and password each run; the password is never printed
+        state["username"] = f"smoke_{secrets.token_hex(5)}"
+        state["password"] = secrets.token_urlsafe(18)
+        me = request(root, "GET", "/me", state["fan"])
+        saved = request(root, "POST", "/auth/account", state["fan"],
+                        body={"username": state["username"], "password": state["password"]}, expect=(200, 404))
+        if "username" not in saved:
+            raise Failed("no /auth/account: is the new server code deployed (and migration 0006 run)?")
+        if saved["user_id"] != me["user_id"] or saved["username"] != state["username"]:
+            raise Failed("saving the account changed the user")
+        state["fan_id"] = me["user_id"]
+        return f"the fan is now account {state['username']}, same user"
+
+    def sign_in():
+        wrong = request(root, "POST", "/auth/login", body={"username": state["username"], "password": "not-the-password"},
+                        expect=(401,))
+        unknown = request(root, "POST", "/auth/login", body={"username": f"x{state['username']}", "password": state["password"]},
+                          expect=(401,))
+        if wrong != unknown:
+            raise Failed("a wrong password and an unknown username were answered differently")
+        # a clean sign-in, with no token: like a new browser
+        reply = request(root, "POST", "/auth/login", body={"username": state["username"].upper(), "password": state["password"]})
+        if reply["user_id"] != state["fan_id"]:
+            raise Failed("signing in gave a different user")
+        me = request(root, "GET", "/me", reply["token"])
+        rows = request(root, "GET", "/tickets/me", reply["token"])
+        if state["booking"]["reference"] not in [r["ticket"]["reference"] for r in rows if r["ticket"]]:
+            raise Failed("the signed-in account does not have the ticket")
+        if me["points"] != 10:
+            raise Failed(f"expected 10 points after signing in, got {me['points']}")
+        return "same user back, with the ticket and 10 points; wrong password and unknown name look the same"
+
     steps = [("guest login", guest_login), ("list events", list_events), ("hold", hold), ("pay", pay),
              ("ticket", ticket), ("verify ticket", verify), ("create room", create_room), ("open window", open_window), ("call", call),
-             ("settle", settle), ("leaderboard", leaderboard)]
+             ("settle", settle), ("leaderboard", leaderboard), ("save account", save_account), ("sign in", sign_in)]
     failed = False
     for name, work in steps:
         if failed:  # each step builds on the one before

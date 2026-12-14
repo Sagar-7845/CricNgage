@@ -14,6 +14,14 @@ profile?.onSignOut(() => {
   bookings = null;
 });
 
+// other screens can open the profile sheet on one of its views, for example "Sign in"
+const sheetOpeners = new Set();
+export const openProfile = (view = 'menu') => sheetOpeners.forEach((open) => open(view));
+export const onOpenProfile = (open) => {
+  sheetOpeners.add(open);
+  return () => sheetOpeners.delete(open);
+};
+
 // "My tickets" in the profile menu: the Experiences page scrolls to the list when it opens
 let wantTickets = false;
 export const askForTickets = () => {

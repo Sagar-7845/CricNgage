@@ -53,7 +53,7 @@ Remove-Item env:DATABASE_URL                         # forget it
 
 `check_database.py` creates one scratch table and drops it again. To check the pooled string as well, set `DATABASE_URL` to it and run only `check_database.py`.
 
-**Do not run `pytest` while `DATABASE_URL` or `TEST_DATABASE_URL` points at Neon.** The tests empty every table.
+**Do not run `pytest` while `DATABASE_URL` or `TEST_DATABASE_URL` points at Neon.** The tests empty every table. `tests/guard.py` now refuses to start unless `TEST_DATABASE_URL`'s host is `127.0.0.1` or `localhost`.
 
 After any later change to the tables, run `alembic upgrade head` again this way **before** deploying the new code.
 
@@ -110,7 +110,7 @@ Copy the exact shape from a real preview address. Keep your team or account name
 python smoke.py https://your-server.onrender.com
 ```
 
-Ten lines should say PASS. It waits up to 90 seconds for a sleeping server. It leaves behind two guests, a room and one mock booking.
+Every line should say PASS (13 steps, the last two sign up and sign in). It waits up to 90 seconds for a sleeping server. It leaves behind two guests, a room and one mock booking.
 
 ## 5. Vercel: tell the web app where the server is
 
@@ -129,7 +129,9 @@ Then open the site, go to **Experiences**, hold a place and pay with the mock pa
 - **The first visit after a quiet spell is slow.** The app shows "Waking the server" and keeps trying. A room's first call window may pass before the server is awake.
 - **The database sleeps when nothing is happening.** The server only sweeps for expired holds while there are holds.
 - **One server process.** Do not add workers (`--workers`) without lowering `DB_POOL_SIZE`: each worker keeps its own connections.
-- **No rate limit.** Anyone can create guests. Use a long `OPS_KEY`, because wrong guesses are not slowed down.
+- **Rate limits: sign-in only.** Anyone can create guests. Use a long `OPS_KEY`, because wrong guesses at it are not slowed down.
+- **Sign-in lock.** 5 failed sign-ins on one username, or 20 from one address, within 15 minutes lock it for 15 minutes. The per-username lock is reliable. The per-address one is weaker on Render: Render sets `FORWARDED_ALLOW_IPS=*`, so uvicorn takes the client address from the first `X-Forwarded-For` entry, which a client can set itself. `smoke.py` adds 2 failures to your own address each run.
+- **Passwords cannot be reset.** There is no email service, so there is no reset, no email check and no Google sign-in.
 
 ## Host hand-over: what is not covered
 

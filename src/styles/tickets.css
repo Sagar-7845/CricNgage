@@ -196,6 +196,32 @@
 .profile-menu__glyph { width: 20px; font-family: var(--font-display); font-weight: 800; text-align: center; }
 .profile-confirm { display: flex; flex-direction: column; gap: var(--space-3); }
 .profile-confirm p { margin: 0; }
+.profile-menu__item--key { color: var(--c-accent-text); font-weight: 700; }
+.profile-sheet__who { margin: 0; color: var(--c-chalk); font-size: 13px; }
+
+/* ---- sign in, create account, save my tickets ---- */
+.account { display: flex; flex-direction: column; gap: var(--space-3); }
+.account__tabs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-s); background: var(--c-surface); }
+.account__tab {
+  min-height: var(--tap-min);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--c-chalk);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 17px;
+  cursor: pointer;
+}
+.account__tab--on { background: var(--c-surface-raised); color: var(--c-cream); box-shadow: inset 0 -2px 0 var(--c-accent-text); }
+.account__tab:focus-visible { outline: 2px solid var(--c-cream); outline-offset: 2px; }
+.account__lead { margin: 0; color: var(--c-chalk); font-size: 14px; }
+.account__hint { color: var(--c-chalk); font-size: 12px; }
+.account__reveal { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap-min); color: var(--c-chalk); font-size: 14px; cursor: pointer; }
+.account__reveal input { width: 20px; height: 20px; accent-color: var(--c-accent); }
+.account__fine { margin: 0; color: var(--c-chalk); font-size: 12px; line-height: 1.5; border-top: 1px solid var(--c-line); padding-top: var(--space-3); }
+.account .exp-notice { margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.account .exp-notice p { margin: 0; }
 
 @media (prefers-reduced-motion: reduce) { .ticket { animation: none; } }
 .reduce-fx .ticket { animation: none; }

@@ -12,6 +12,14 @@ SESSION_HOURS = 24
 # shortest OPS_KEY that switches the "Under the hood" endpoints on
 OPS_KEY_LENGTH = 16
 
+# Sign-in protection (app/accounts.py). Failed sign-ins are counted in the database, per username
+# and per IP address, within a window; reaching the limit locks that username or address.
+LOGIN_WINDOW_MINUTES = 15
+LOGIN_LOCK_MINUTES = 15
+LOGIN_MAX_FAILURES_PER_USERNAME = 5
+# higher, because many people can share one address (a college or office network)
+LOGIN_MAX_FAILURES_PER_IP = 20
+
 
 def _positive(name: str, default: int, kind=float):
     value = kind(os.environ.get(name) or default)

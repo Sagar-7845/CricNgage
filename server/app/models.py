@@ -26,10 +26,28 @@ def created_now():
 
 
 class User(Base):
+    """Everyone starts as a guest. Saving an account adds a username and a password hash to the
+    same row, so the id, and with it every ticket, point and room, stays the same."""
     __tablename__ = "users"
     id: Mapped[uuid.UUID] = new_id()
     name: Mapped[str] = mapped_column(String(20))
     created_at: Mapped[datetime] = created_now()
+    username: Mapped[str | None] = mapped_column(String(20))  # None for a guest
+    password_hash: Mapped[str | None] = mapped_column(String(255))  # argon2id; never sent anywhere
+    __table_args__ = (
+        # unique ignoring case: "Sagar" and "sagar" cannot both exist
+        Index("uq_users_username_lower", text("lower(username)"), unique=True),
+    )
+
+
+class LoginFailure(Base):
+    """Failed sign-ins, counted per username ("user:sagar") and per address ("ip:1.2.3.4"),
+    kept in the database so a server restart does not reset them."""
+    __tablename__ = "login_failures"
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    failures: Mapped[int] = mapped_column(Integer)
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Room(Base):
