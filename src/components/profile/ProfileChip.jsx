@@ -1,15 +1,19 @@
 // The profile chip in the top bar (live app with a server only, never in the Demo Tour).
-// It shows your guest name, your rank and your points on the server. Its menu has
-// My tickets, Rename and Sign out.
+// It shows your name, your rank and your points on the server. Its menu has Save my tickets and
+// Sign in (for a guest), My tickets, Rename and Sign out.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { waker } from '../../api/index.js';
+import { leftBehind } from '../../profile/account.js';
 import { NAME_MAX } from '../../profile/profile.js';
 import { RANKS } from '../../profile/rank.js';
-import { askForTickets, profile } from '../../profile/shared.js';
-import { IconChevron, IconExit, IconTicket } from '../icons.jsx';
+import { askForTickets, onOpenProfile, profile } from '../../profile/shared.js';
+import { IconChevron, IconExit, IconSave, IconSignIn, IconTicket } from '../icons.jsx';
 import { ResponsiveSheet } from '../ui/ResponsiveSheet.jsx';
+import { AccountForm, GuestSignOut, RoomSignOut } from './AccountForms.jsx';
 
 const initial = (name) => (name ?? 'G').trim().charAt(0).toUpperCase() || 'G';
+
+const TITLES = { menu: 'Your profile', rename: 'Rename', create: 'Save my tickets', signin: 'Sign in', 'guest-out': 'Sign out', confirm: 'Sign out' };
 
 /**
  * matchPoints: your points in this match on this device (the points ledger), shown for context
@@ -20,14 +24,23 @@ export function ProfileChip({ matchPoints, room, onTickets }) {
   const me = useSyncExternalStore(profile.subscribe, profile.getState);
   const server = useSyncExternalStore(waker.subscribe, waker.getState);
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState('menu'); // 'menu' | 'rename' | 'confirm'
+  const [view, setView] = useState('menu'); // 'menu' | 'rename' | 'create' | 'signin' | 'guest-out' | 'confirm'
 
   // load once the server is awake, and again when your match points change (a call may have paid)
   useEffect(() => {
     if (server.status === 'ready') profile.load();
   }, [server.status, matchPoints]);
 
+  // other screens (the display name question) can open the sheet on a view
+  useEffect(() => onOpenProfile((next) => {
+    profile.clearMessage();
+    setView(next);
+    setOpen(true);
+  }), []);
+
   const name = me.name ?? 'Guest';
+  const account = Boolean(me.username);
+  const leaving = leftBehind(me, profile.holding());
   const show = (next) => {
     profile.clearMessage();
     setView(next);
@@ -43,12 +56,26 @@ export function ProfileChip({ matchPoints, room, onTickets }) {
     setView('menu'); // keep the "Signed out" message on screen
   }
 
+  // a guest is warned first; then a room member is warned about leaving the room
+  const startSignOut = () => {
+    if (!account) show('guest-out');
+    else if (room) show('confirm');
+    else signOut();
+  };
+
+  async function submitAccount(username, password) {
+    const done = view === 'signin'
+      ? await profile.signIn(username, password, room ? () => room.leave() : undefined)
+      : await profile.saveAccount(username, password);
+    if (done) setView('menu'); // keep the message on screen
+  }
+
   return (
     <>
       <button
         type="button"
         className="profile-chip"
-        aria-label={`Profile: ${name}, ${me.rank.name}, ${me.points} points`}
+        aria-label={`Profile: ${name}, ${me.rank.name}, ${me.points} points${account ? `, signed in as ${me.username}` : ', guest'}`}
         onClick={() => {
           setOpen(true);
           profile.load();
@@ -61,55 +88,82 @@ export function ProfileChip({ matchPoints, room, onTickets }) {
         </span>
         <span className="profile-chip__more" aria-hidden="true"><IconChevron /></span>
       </button>
-      <ResponsiveSheet open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} title="Your profile" className="profile-sheet">
+      <ResponsiveSheet open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} title={TITLES[view] ?? 'Your profile'} className="profile-sheet">
         <div className="profile-sheet__body">
           <header className="profile-sheet__head">
             <span className="profile-chip__avatar profile-chip__avatar--big" aria-hidden="true">{initial(me.name)}</span>
             <div>
               <p className="profile-sheet__name">{name}</p>
               <p className="profile-sheet__rank">{me.rank.name}</p>
+              <p className="profile-sheet__who">{account ? `Signed in as ${me.username}` : 'Guest: not saved'}</p>
             </div>
           </header>
-          <Ladder rank={me.rank} />
-          <p className="profile-sheet__note">
-            Rank points: <strong>{me.points}</strong>, won on the server (Next Over Call and Milestone Call in rooms, every room counted).
-            {' '}This match on this device: {matchPoints} points, which do not count towards the rank.
-          </p>
           <div aria-live="polite">{me.message && <p className={`exp-notice exp-notice--${me.message.kind === 'ok' ? 'held' : 'error'}`}>{me.message.text}</p>}</div>
 
           {view === 'menu' && (
-            <ul className="profile-menu">
-              <li>
-                <button type="button" className="profile-menu__item" onClick={() => { askForTickets(); close(); onTickets(); }}>
-                  <IconTicket /> <span>My tickets</span> <IconChevron />
-                </button>
-              </li>
-              <li>
-                <button type="button" className="profile-menu__item" onClick={() => show('rename')}>
-                  <span className="profile-menu__glyph" aria-hidden="true">Aa</span> <span>Rename</span> <IconChevron />
-                </button>
-              </li>
-              <li>
-                <button type="button" className="profile-menu__item profile-menu__item--danger" disabled={me.busy === 'sign-out'} onClick={() => (room ? show('confirm') : signOut())}>
-                  <IconExit /> <span>{me.busy === 'sign-out' ? 'Signing out…' : 'Sign out'}</span>
-                </button>
-              </li>
-            </ul>
+            <>
+              <Ladder rank={me.rank} />
+              <p className="profile-sheet__note">
+                Rank points: <strong>{me.points}</strong>, won on the server (Next Over Call and Milestone Call in rooms, every room counted).
+                {' '}This match on this device: {matchPoints} points, which do not count towards the rank.
+              </p>
+              <ul className="profile-menu">
+                {!account && (
+                  <>
+                    <li>
+                      <button type="button" className="profile-menu__item profile-menu__item--key" onClick={() => show('create')}>
+                        <IconSave /> <span>Save my tickets</span> <IconChevron />
+                      </button>
+                    </li>
+                    <li>
+                      <button type="button" className="profile-menu__item" onClick={() => show('signin')}>
+                        <IconSignIn /> <span>Sign in</span> <IconChevron />
+                      </button>
+                    </li>
+                  </>
+                )}
+                <li>
+                  <button type="button" className="profile-menu__item" onClick={() => { askForTickets(); close(); onTickets(); }}>
+                    <IconTicket /> <span>My tickets</span> <IconChevron />
+                  </button>
+                </li>
+                <li>
+                  <button type="button" className="profile-menu__item" onClick={() => show('rename')}>
+                    <span className="profile-menu__glyph" aria-hidden="true">Aa</span> <span>Rename</span> <IconChevron />
+                  </button>
+                </li>
+                <li>
+                  <button type="button" className="profile-menu__item profile-menu__item--danger" disabled={me.busy === 'sign-out'} onClick={startSignOut}>
+                    <IconExit /> <span>{me.busy === 'sign-out' ? 'Signing out…' : 'Sign out'}</span>
+                  </button>
+                </li>
+              </ul>
+            </>
           )}
           {view === 'rename' && <RenameForm current={me.name ?? ''} busy={me.busy === 'rename'} onCancel={() => show('menu')} onSave={async (n) => (await profile.rename(n)) && setView('menu')} />}
-          {view === 'confirm' && room && (
-            <div className="profile-confirm">
-              <p>
-                {room.isHost
-                  ? `You are the host of room ${room.code}. Signing out leaves the room first and passes the host role to another member, so the room's calls keep scoring.`
-                  : `Signing out leaves room ${room.code}.`}
-              </p>
-              <button type="button" className="btn btn--primary btn--wide" disabled={me.busy === 'sign-out'} onClick={signOut}>
-                {me.busy === 'sign-out' ? 'Signing out…' : 'Leave room and sign out'}
-              </button>
-              <button type="button" className="btn btn--ghost btn--wide" onClick={() => show('menu')}>Cancel</button>
-            </div>
+          {(view === 'create' || view === 'signin') && (
+            <AccountForm
+              key={view}
+              mode={view}
+              canCreate={!account}
+              leaving={leaving}
+              room={room}
+              busy={me.busy}
+              onMode={show}
+              onCancel={() => show('menu')}
+              onSubmit={submitAccount}
+            />
           )}
+          {view === 'guest-out' && (
+            <GuestSignOut
+              leaving={leaving}
+              busy={me.busy === 'sign-out'}
+              onSave={() => show('create')}
+              onSignOut={() => (room ? show('confirm') : signOut())}
+              onCancel={() => show('menu')}
+            />
+          )}
+          {view === 'confirm' && room && <RoomSignOut room={room} busy={me.busy === 'sign-out'} onConfirm={signOut} onCancel={() => show('menu')} />}
         </div>
       </ResponsiveSheet>
     </>
@@ -144,7 +198,7 @@ function RenameForm({ current, busy, onSave, onCancel }) {
       }}
     >
       <label className="find-form__field">
-        <span>Guest name (shown on your tickets and leaderboards)</span>
+        <span>Display name (shown on your tickets and leaderboards)</span>
         <input className="field" value={value} maxLength={NAME_MAX} autoComplete="off" onChange={(e) => setValue(e.target.value)} />
       </label>
       <button type="submit" className="btn btn--primary btn--wide" disabled={busy || !value.trim()}>{busy ? 'Saving…' : 'Save name'}</button>

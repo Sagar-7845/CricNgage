@@ -82,16 +82,41 @@ export function createApiClient({ baseUrl, fetchImpl = (...a) => globalThis.fetc
     const left = session ? Date.parse(session.expiresAt) - (now() + skew) : 0;
     let reply = null;
     if (session && left > 0) {
-      // still valid but nearly over: renew it, so you stay the same guest
+      // still valid but nearly over: renew it, so you stay the same person
       reply = await send('POST', '/auth/refresh', { token: session.token }).catch((e) => {
         if (e.status === 401) return null;
         throw e;
       });
     }
+    // a saved account's login ran out: carry on as a guest, and remember to say so
+    if (!reply && session?.username) ended = session.username;
+    const username = reply ? (session?.username ?? null) : null;
     reply ??= await send('POST', '/auth/guest', { body: { name: guestName } });
-    session = { server: baseUrl, token: reply.token, userId: reply.user_id, expiresAt: reply.expires_at };
+    session = { server: baseUrl, token: reply.token, userId: reply.user_id, expiresAt: reply.expires_at, username };
     save(session);
     return session;
+  }
+
+  let ended = null; // the username whose login ran out, until someone asks
+
+  /**
+   * Sign in to a saved account. On success this login replaces the guest's. Throws ApiError.
+   * `beforeSwitch` runs once the password is accepted but while the old login is still in use,
+   * for example to leave a room as the old guest.
+   */
+  async function signIn(username, password, beforeSwitch) {
+    if (loggingIn) await loggingIn.catch(() => null);
+    const reply = await send('POST', '/auth/login', { body: { username, password } });
+    await beforeSwitch?.();
+    save({ server: baseUrl, token: reply.token, userId: reply.user_id, expiresAt: reply.expires_at, username: reply.username });
+    ended = null;
+    return reply;
+  }
+
+  /** The current login now belongs to a saved account (same user, same token). */
+  function markAccount(username) {
+    const current = load();
+    if (current) save({ ...current, username });
   }
 
   /** The current login, creating or renewing it only when needed. */
@@ -111,7 +136,10 @@ export function createApiClient({ baseUrl, fetchImpl = (...a) => globalThis.fetc
       return await send(method, path, { ...options, token: used.token });
     } catch (e) {
       if (e.status !== 401) throw e;
-      if (load()?.token === used.token) save(null);
+      if (load()?.token === used.token) {
+        if (used.username) ended = used.username;
+        save(null);
+      }
       const fresh = await session();
       return send(method, path, { ...options, token: fresh.token });
     }
@@ -128,6 +156,14 @@ export function createApiClient({ baseUrl, fetchImpl = (...a) => globalThis.fetc
     request,
     session,
     signOut,
+    signIn,
+    markAccount,
+    /** The saved account whose login ran out since the last ask, or null. */
+    takeEnded: () => {
+      const name = ended;
+      ended = null;
+      return name;
+    },
     /** A request without a login: the wake-up ping, and the pages that use their own key. */
     open: send,
     setName: (name) => {

@@ -213,6 +213,23 @@ class ProfileOut(BaseModel):
     name: str
     # every point this guest has won on the server: the sum of their ledger rows, in all rooms
     points: int
+    username: str | None = None  # None while this is a guest without a saved account
+    tickets: int = 0  # paid bookings, so the app can warn before they would be left behind
+
+
+class AccountIn(BaseModel):
+    """A username and password. The rules are checked in app/accounts.py, so that a refusal
+    explains itself in plain words and never repeats what was typed."""
+    username: str = Field(max_length=200)
+    password: str = Field(max_length=1000)  # not trimmed: spaces are part of a password
+
+
+class SignInOut(BaseModel):
+    user_id: uuid.UUID
+    token: str
+    expires_at: datetime
+    name: str
+    username: str
 
 
 class RenameIn(BaseModel):

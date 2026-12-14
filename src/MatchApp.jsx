@@ -708,7 +708,8 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
           {page === 'moments' && <MomentsPage moments={catchup.all} captionOf={catchup.captionOf} onOpen={catchup.openFrom} />}
           {page === 'experiences' && (
             <Suspense fallback={<Skeleton />}>
-              <ExperiencesPage />
+              {/* the display name question belongs with the profile chip: live app only, never the Demo Tour */}
+              <ExperiencesPage askName={!demo} />
             </Suspense>
           )}
           {page === 'calls' && <CallsPage ledger={ledger} calls={calls} milestones={feed.milestoneData ? milestones : null} openNow={openNow} />}
