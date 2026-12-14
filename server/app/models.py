@@ -8,6 +8,8 @@ from sqlalchemy import (BigInteger, CheckConstraint, DateTime, ForeignKey, Index
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from app.tickets import new_reference
+
 
 class Base(DeclarativeBase):
     pass
@@ -185,8 +187,11 @@ class Booking(Base):
     total_paise: Mapped[int] = mapped_column(BigInteger)
     status: Mapped[str] = mapped_column(String(9))
     idempotency_key: Mapped[str] = mapped_column(String(100))  # the key of the hold it came from
+    # the short code on the ticket and in its QR code, made when the row is added (app/tickets.py)
+    reference: Mapped[str] = mapped_column(String(10), default=new_reference)
     created_at: Mapped[datetime] = created_now()
     __table_args__ = (
+        UniqueConstraint("reference", name="uq_bookings_reference"),
         UniqueConstraint("hold_id", name="uq_bookings_hold"),  # one hold can be paid only once
         UniqueConstraint("user_id", "idempotency_key", name="uq_bookings_user_key"),
         CheckConstraint("status = 'confirmed'", name="ck_bookings_status"),

@@ -31,6 +31,15 @@
   --c-ok: #7BD88F;             /* green: a check passed, the server is ready */
   --c-leather-text: #FF9499;   /* wickets and danger: text on the night base */
 
+  /* The paper ticket: white card, dark ink. Every text colour here passes AA on the paper (theme.test.js). */
+  --c-ticket-paper: #FFFFFF;
+  --c-ticket-ink: #0F1830;     /* main text on the paper */
+  --c-ticket-muted: #4D5670;   /* labels on the paper */
+  --c-ticket-line: #C3C8D6;    /* the perforation and dividers */
+  --c-ticket-paid: #17693A;    /* the "Paid" stamp and "Valid" */
+  --c-ticket-warn: #A3122A;    /* "Expired", "Not found" and the demo line */
+  --c-ticket-held: #7A4E00;    /* "Held, not paid yet" */
+
   /* Action: one vivid red for primary buttons, LIVE, the open-call badge and key moments. Sparingly. */
   --c-action: #D60E2C;
   --c-action-ink: #FFFFFF;
@@ -58,6 +67,7 @@
   --c-accent-2: var(--c-mi-gold);
   /* The team you back: identity colour, used for your row, your chip and your fan avatar */
   --c-me: var(--c-csk-fill);
+  --c-me-ink: var(--c-csk-ink);  /* text on the --c-me fill (the profile avatar) */
   --c-me-text: var(--c-csk-text);
 
   /* Ball-by-ball aliases kept for older rules */
@@ -132,9 +142,9 @@
 [data-team-b='mi'] { --c-team-b-fill: var(--c-mi-fill); }
 [data-team-b='csk'] { --c-team-b-fill: var(--c-csk-fill); }
 [data-team-b='default'] { --c-team-b-fill: var(--c-default-fill); }
-[data-me='mi'] { --c-me: var(--c-mi-fill); --c-me-text: var(--c-mi-text); --c-accent-2: var(--c-mi-gold); }
-[data-me='csk'] { --c-me: var(--c-csk-fill); --c-me-text: var(--c-csk-text); --c-accent-2: var(--c-mi-gold); }
-[data-me='default'] { --c-me: var(--c-default-fill); --c-me-text: var(--c-default-text); --c-accent-2: var(--c-chalk); }
+[data-me='mi'] { --c-me: var(--c-mi-fill); --c-me-ink: var(--c-mi-ink); --c-me-text: var(--c-mi-text); --c-accent-2: var(--c-mi-gold); }
+[data-me='csk'] { --c-me: var(--c-csk-fill); --c-me-ink: var(--c-csk-ink); --c-me-text: var(--c-csk-text); --c-accent-2: var(--c-mi-gold); }
+[data-me='default'] { --c-me: var(--c-default-fill); --c-me-ink: var(--c-default-ink); --c-me-text: var(--c-default-text); --c-accent-2: var(--c-chalk); }
 
 /*
  * Supporters' team accents: small touches only (a dot or thin bar beside a team name).

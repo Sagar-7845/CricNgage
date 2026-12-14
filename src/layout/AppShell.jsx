@@ -12,8 +12,10 @@ import { IconSettings } from '../components/icons.jsx';
  * sit over any page.
  *
  * nav: [{ id, label, icon, badge?, badgeLabel?, onClick? }]  (an item with onClick is an action, not a page)
+ * account: the profile chip. In the header from 768 px; on phones its own row under the header,
+ * because the header row has no room left for it.
  */
-export function AppShell({ bp, nav, page, onPage, title, banner = null, bug = null, headerExtra = null, onSettings, left = null, right = null, aside = null, footer = null, children }) {
+export function AppShell({ bp, nav, page, onPage, title, banner = null, bug = null, headerExtra = null, account = null, onSettings, left = null, right = null, aside = null, footer = null, children }) {
   const headingRef = useRef(null);
   const { motionOff } = useFx();
   useEffect(() => {
@@ -60,6 +62,7 @@ export function AppShell({ bp, nav, page, onPage, title, banner = null, bug = nu
         <header className="shell__top">
           <h1 className="shell__title" ref={headingRef} tabIndex={-1}>{title}</h1>
           <span className="shell__actions">
+            {bp !== 'narrow' && account}
             {headerExtra}
             {bp === 'narrow' && (
               <button type="button" className="icon-btn" aria-label="Settings" title="Settings" onClick={onSettings}>
@@ -68,6 +71,7 @@ export function AppShell({ bp, nav, page, onPage, title, banner = null, bug = nu
             )}
           </span>
         </header>
+        {bp === 'narrow' && account && <div className="shell__account">{account}</div>}
         <div className="shell__cols">
           {left && <aside className="shell__left" aria-label="Match overview">{left}</aside>}
           <main className="shell__main">

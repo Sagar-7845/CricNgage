@@ -41,6 +41,7 @@ def booking_out(session: Session, booking: Booking) -> BookingOut:
     tier = session.get(Tier, booking.tier_id)
     event = session.get(Event, tier.event_id)
     return BookingOut(
+        reference=booking.reference, guest_name=session.get(User, booking.user_id).name,
         tier_name=tier.name, event_name=event.name, venue=event.venue, starts_at=event.starts_at,
         id=booking.id, tier_id=booking.tier_id, quantity=booking.quantity, base_paise=booking.base_paise,
         fee_paise=booking.fee_paise, total_paise=booking.total_paise, status=booking.status, seats=seats,

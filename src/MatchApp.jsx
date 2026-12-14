@@ -89,6 +89,8 @@ import { contestTitle, momentCopy } from './components/room/moments.js';
 const VISIBLE_MOMENTS = 3;
 // The booking screens load only when the tab is opened (and only exist when a server is set).
 const ExperiencesPage = lazy(() => import('./components/experiences/ExperiencesPage.jsx'));
+// The profile chip: live app with a server only (never in the Demo Tour), loaded with it.
+const ProfileChip = lazy(() => import('./components/profile/ProfileChip.jsx').then((m) => ({ default: m.ProfileChip })));
 
 /**
  * The match companion. `session` is null when playing solo; in a room it is the room (see
@@ -624,6 +626,17 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
             { id: 'room', label: 'Room', icon: <IconRoom />, badge: unread, badgeLabel: `${unread} unread` },
             ...(apiEnabled ? [{ id: 'experiences', label: 'Experiences', icon: <IconTicket /> }] : []),
           ]}
+          account={
+            apiEnabled && !demo ? (
+              <Suspense fallback={null}>
+                <ProfileChip
+                  matchPoints={ledger.total}
+                  room={session ? { code: session.code, isHost: session.isHost, leave: rooms.onLeave } : null}
+                  onTickets={() => setPage('experiences')}
+                />
+              </Suspense>
+            ) : null
+          }
           headerExtra={
             <>
             {fx.lowData && <span className="lowdata-pill" title="Low-data mode is on (Settings)">Low data</span>}

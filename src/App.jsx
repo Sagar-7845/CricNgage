@@ -16,6 +16,7 @@ import { useRoom } from './rooms/useRoom.js';
 import { useDemoRoom } from './demo/useDemoRoom.js';
 import { apiEnabled } from './api/config.js';
 import { hoodRoute } from './ops/ops.js';
+import { refFromPath } from './tickets/ticket.js';
 import { useRivalryTheme } from './theme/useRivalryTheme.js';
 import { loadTeam } from './match/preferences.js';
 import matchJson from './data/ipl-1529276.json';
@@ -24,6 +25,7 @@ const TEAMS = matchJson.info.teams;
 
 const Intro = lazy(() => import('./components/intro/Intro.jsx')); // the opening shot loads only when it plays
 const HoodPage = lazy(() => import('./components/hood/HoodPage.jsx')); // hidden at #/hood, only with a server
+const VerifyPage = lazy(() => import('./components/tickets/VerifyPage.jsx')); // what a ticket's QR code opens
 
 /** The landing screen, themed from the two teams and the team you back (if you chose one before). */
 function HomeThemed({ onLive, onDemo }) {
@@ -120,6 +122,15 @@ function RoomApp({ code, identity, team, onLeave }) {
  */
 export default function App() {
   const hood = useHood();
+  // /verify/REFERENCE, from a ticket's QR code. Only with a server; otherwise the app opens as usual.
+  const [verifyRef] = useState(() => (apiEnabled ? refFromPath(window.location.pathname) : null));
+  if (verifyRef) {
+    return (
+      <Suspense fallback={<Skeleton />}>
+        <VerifyPage reference={verifyRef} />
+      </Suspense>
+    );
+  }
   if (!hood) return <Main />;
   return (
     <Suspense fallback={<Skeleton />}>

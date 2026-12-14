@@ -11,10 +11,13 @@ from sqlalchemy.orm import Session
 from app.config import cors_origin_regex, cors_origins, jwt_secret
 from app.db import get_session
 from app.inventory import sweep_forever
-from app.routes import auth, booking, ops, rooms, windows
+from app.routes import auth, booking, ops, profile, rooms, tickets, windows
 
 api = APIRouter(prefix="/api/v1")
 api.include_router(auth.router)
+api.include_router(profile.router)
+api.include_router(tickets.public)
+api.include_router(tickets.mine)
 api.include_router(rooms.router)
 api.include_router(windows.router)
 api.include_router(booking.router)
@@ -56,7 +59,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins(),
     allow_origin_regex=cors_origin_regex(),
-    allow_methods=["GET", "POST", "DELETE"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],  # PATCH: renaming yourself
     allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Ops-Key"],
     expose_headers=["Date"],  # the server's time, so the hold countdown is right on any phone
 )
