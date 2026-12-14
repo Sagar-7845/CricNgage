@@ -28,3 +28,6 @@ Thumbs.db
 
 # Never commit data archives (e.g. the Cricsheet downloads)
 *.zip
+
+pycache/
+*.pyc

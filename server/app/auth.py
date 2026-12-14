@@ -8,17 +8,27 @@ from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.config import TOKEN_MINUTES, jwt_secret
+from app.config import SESSION_HOURS, TOKEN_MINUTES, jwt_secret
 from app.db import get_session
 from app.models import User
 
 bearer = HTTPBearer(auto_error=False)  # we raise the 401 ourselves
 
 
-def make_token(user_id: uuid.UUID) -> tuple[str, datetime]:
-    expires_at = datetime.now(timezone.utc) + timedelta(minutes=TOKEN_MINUTES)
-    token = jwt.encode({"sub": str(user_id), "exp": expires_at}, jwt_secret(), algorithm="HS256")
-    return token, expires_at
+def make_token(user_id: uuid.UUID, born: int | None = None) -> tuple[str, datetime]:
+    """`born` is when the user first logged in. It is carried over to every renewed token."""
+    now = datetime.now(timezone.utc)
+    expires_at = now + timedelta(minutes=TOKEN_MINUTES)
+    claims = {"sub": str(user_id), "exp": expires_at, "born": born or int(now.timestamp())}
+    return jwt.encode(claims, jwt_secret(), algorithm="HS256"), expires_at
+
+
+def renew_token(token: str, user_id: uuid.UUID) -> tuple[str, datetime]:
+    """A new token for the same user. `token` has already been checked by current_user."""
+    born = jwt.decode(token, jwt_secret(), algorithms=["HS256"]).get("born")
+    if born is None or datetime.now(timezone.utc).timestamp() - born > SESSION_HOURS * 3600:
+        raise HTTPException(401, "Please log in again", headers={"WWW-Authenticate": "Bearer"})
+    return make_token(user_id, born)
 
 
 def current_user(

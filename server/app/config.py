@@ -1,8 +1,10 @@
 """Settings come from environment variables only. Nothing secret is written in the code or printed."""
 import os
 
-# A guest token is short-lived: after this you ask for a new one.
+# A guest token is short-lived. While it is still valid the web app can swap it for a new one,
+# so a user stays the same person through a long match, but never for longer than SESSION_HOURS.
 TOKEN_MINUTES = 60
+SESSION_HOURS = 24
 
 
 def _seconds(name: str, default: int) -> float:
@@ -28,6 +30,17 @@ def _required(name: str) -> str:
         # name the variable, never its value
         raise RuntimeError(f"Environment variable {name} is not set")
     return value
+
+
+# a web page on your own computer, on any port
+LOCAL_ORIGINS = r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"
+
+
+def cors_origins() -> list[str]:
+    """The other web addresses allowed to call this server from a browser, for example the
+    Vercel site. CORS_ORIGINS is a comma-separated list. It is not a secret."""
+    listed = os.environ.get("CORS_ORIGINS", "")
+    return [origin.strip().rstrip("/") for origin in listed.split(",") if origin.strip()]
 
 
 def database_url() -> str:

@@ -1,8 +1,9 @@
 """The shapes of request and response bodies. FastAPI checks every request against these."""
 import uuid
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # trims spaces, so "   " counts as empty
 TRIM = ConfigDict(str_strip_whitespace=True)
@@ -23,6 +24,12 @@ class RoomIn(BaseModel):
     model_config = TRIM
     name: str = Field(min_length=1, max_length=50)
     match_id: str = Field(min_length=1, max_length=50)
+    player_ref: str | None = Field(default=None, min_length=1, max_length=64)
+
+
+class JoinIn(BaseModel):
+    model_config = TRIM
+    player_ref: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class RoomOut(BaseModel):
@@ -35,9 +42,18 @@ class RoomOut(BaseModel):
 class WindowIn(BaseModel):
     model_config = TRIM
     type: str = Field(min_length=1, max_length=40)
-    points: int = Field(ge=1, le=1000)
+    # either one `points` for the right answer, or `choice_points` naming every answer allowed
+    points: int | None = Field(default=None, ge=1, le=1000)
+    choice_points: dict[str, Annotated[int, Field(ge=1, le=1000)]] | None = Field(default=None, min_length=2, max_length=10)
+    ref: str | None = Field(default=None, min_length=1, max_length=80)
     # the client says how long; the server's clock decides the actual lock time
     lock_seconds: int = Field(ge=1, le=3600)
+
+    @model_validator(mode="after")
+    def has_points(self):
+        if self.points is None and self.choice_points is None:
+            raise ValueError("Give points or choice_points")
+        return self
 
 
 class WindowOut(BaseModel):
@@ -48,6 +64,19 @@ class WindowOut(BaseModel):
     points: int
     locks_at: datetime
     status: str
+
+
+class WindowState(BaseModel):
+    """One question as a room member sees it."""
+    id: uuid.UUID
+    ref: str | None
+    type: str
+    status: str
+    locked: bool
+    correct_choice: str | None
+    my_choice: str | None
+    # how many picked each answer. None until the window locks, so nobody can copy.
+    choice_counts: dict[str, int] | None
 
 
 class CallIn(BaseModel):
@@ -81,6 +110,8 @@ class LeaderRow(BaseModel):
     user_id: uuid.UUID
     name: str
     points: int
+    player_ref: str | None
+    by_type: dict[str, int]  # the same points, split by the kind of question
 
 
 # ---- match experience booking. Money fields are whole paise. ----
@@ -125,4 +156,9 @@ class BookingOut(BaseModel):
     total_paise: int
     status: str
     seats: list[int]
+    # what was booked, so a ticket can be shown without more requests
+    tier_name: str
+    event_name: str
+    venue: str
+    starts_at: datetime
     payment: str = "MOCK payment: no money was taken"

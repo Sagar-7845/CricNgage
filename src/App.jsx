@@ -4,6 +4,7 @@ import { StadiumBackdrop } from './components/stadium/StadiumBackdrop.jsx';
 import { introSeen, markIntroSeen } from './components/intro/intro-state.js';
 import { useFx } from './fx/fx.js';
 import MatchApp from './MatchApp.jsx';
+import { Skeleton } from './components/experiences/Skeleton.jsx';
 import { HomeScreen } from './components/HomeScreen.jsx';
 import { ProfileScreen } from './components/rooms/RoomEntry.jsx';
 import { codeFromPath, roomPath } from './rooms/code.js';
@@ -103,6 +104,7 @@ function RoomApp({ code, identity, team, onLeave }) {
     return (
       <main className="screen profile">
         <p className="prompt" role="status">Joining room {code}…</p>
+        <Skeleton label="Loading the room" />
       </main>
     );
   }

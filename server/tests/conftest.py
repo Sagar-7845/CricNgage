@@ -15,6 +15,7 @@ if test_url == os.environ.get("DATABASE_URL"):
 os.environ["DATABASE_URL"] = test_url  # from here on, the app and Alembic use the test database
 os.environ["HOLD_SECONDS"] = "300"
 os.environ["SWEEP_SECONDS"] = "3600"  # the sweep stays quiet unless a test asks for it
+os.environ["CORS_ORIGINS"] = "https://cricngage.example"  # stands in for the Vercel site
 
 import httpx  # noqa: E402
 import uvicorn  # noqa: E402

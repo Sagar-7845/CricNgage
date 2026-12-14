@@ -45,6 +45,8 @@ class RoomMember(Base):
     room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rooms.id"), primary_key=True)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
     role: Mapped[str] = mapped_column(String(4))
+    # the web app's own id for this player, so its leaderboard can match the two
+    player_ref: Mapped[str | None] = mapped_column(String(64))
     joined_at: Mapped[datetime] = created_now()
     __table_args__ = (
         CheckConstraint("role in ('fan', 'host')", name="ck_room_members_role"),
@@ -72,6 +74,10 @@ class CallWindow(Base):
     room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rooms.id"), index=True)
     type: Mapped[str] = mapped_column(String(40))
     points: Mapped[int] = mapped_column(Integer)
+    # when different answers pay differently: {"yes": 33, "no": 14}
+    choice_points: Mapped[dict | None] = mapped_column(JSONB)
+    # the web app's name for this question, so asking to open it twice opens it once
+    ref: Mapped[str | None] = mapped_column(String(80))
     locks_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     correct_choice: Mapped[str | None] = mapped_column(String(50))
     status: Mapped[str] = mapped_column(String(7), default="open")
@@ -79,6 +85,7 @@ class CallWindow(Base):
     __table_args__ = (
         CheckConstraint("status in ('open', 'closed', 'settled')", name="ck_call_windows_status"),
         CheckConstraint("points > 0", name="ck_call_windows_points"),
+        UniqueConstraint("room_id", "ref", name="uq_call_windows_room_ref"),
     )
 
 

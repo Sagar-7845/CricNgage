@@ -343,3 +343,13 @@ Never hard-code colours in components or CSS; add a token to `theme.css` instead
 - Respect `prefers-reduced-motion`: no flips, pulses or slides; values change instantly. Game timing (the countdown) still runs.
 - Announce reveals and results through an `aria-live` region.
 - WCAG AA contrast for text (tested, see Theme).
+
+## Web app and server (`VITE_API_URL`)
+
+- **One public setting.** `VITE_API_URL` is the server's address (origin only, no `/api/v1`). Unset: no server is called and the app behaves as it does with Firebase alone. Never put a secret in a `VITE_` setting.
+- **API client** (`src/api/`): guest login on first use, token in localStorage with the server it came from, renewed with `POST /auth/refresh` before it runs out, sent as `Authorization: Bearer`. A 401 logs in again and retries once. Trade-off: scripts on the page could read the token; it only identifies a guest and nothing of value is behind it.
+- **Experiences tab** (only with a server): `experiences/booking.js` (rules), `experiences/store.js` (hold, cancel, mock pay; no React), `components/experiences/` (screens). The server judges counts, prices and expiry. An active hold is kept in localStorage.
+- **Rooms with a server** (`rooms/serverCalls.js`, `serverSync.js`, `useServerCalls.js`): Next Over Call and Milestone Call are sent to and settled by the server, and their leaderboard points come from it (`mergeScores` puts them into the room's score shape, so the ledger is unchanged). Every other feature, chat and presence stay on Firebase. The phone that makes the server room (the first Firebase host) opens and settles the questions, so if it leaves the room, those two features stop earning points even though Firebase hands the host role on.
+- **Server settings**: `CORS_ORIGINS` lists the sites allowed to call it (localhost is always allowed).
+- **Tests**: `npm test` includes the client, booking flow, booking screens (drawn to HTML) and room sync. On Windows run it from a path with a capital drive letter (`C:\...`), or the runner fails with "reading 'config'".
+- **Room replay rule**: a control writes to the room only when it changes something (a same-value write restamps the time and rewinds everyone to the last saved ball), and a shown ball is never taken back (`match/syncFeed.js`).

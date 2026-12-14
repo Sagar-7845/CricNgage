@@ -11,6 +11,7 @@ import './styles/shell.css';
 import './styles/stadium.css';
 import './styles/matchday.css';
 import './styles/catchup.css';
+import './styles/experiences.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

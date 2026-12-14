@@ -1,5 +1,5 @@
 // Icons from lucide-react, under the names the app uses. Decorative: buttons carry their own labels.
-import { ArrowDown, ArrowUp, Calendar, Check, ChevronRight, CircleHelp, Clapperboard, Flag, Home, Info, LayoutList, LogOut, MessageCircle, Monitor, Pause, Play, RotateCcw, Settings, Swords, Users, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Calendar, Check, ChevronRight, CircleHelp, Clapperboard, Flag, Home, Info, LayoutList, LogOut, MessageCircle, Monitor, Pause, Play, RotateCcw, Settings, Swords, Ticket, Users, Volume2, VolumeX, X } from 'lucide-react';
 
 const wrap = (Icon) => function Wrapped({ size = 24 }) {
   return <Icon size={size} strokeWidth={1.9} aria-hidden="true" focusable="false" />;
@@ -10,6 +10,7 @@ export const IconMatch = wrap(Monitor);
 export const IconPlay = wrap(Swords);
 export const IconCalls = wrap(Check);
 export const IconRoom = wrap(Users);
+export const IconTicket = wrap(Ticket);
 export const IconSettings = wrap(Settings);
 export const IconInfo = wrap(Info);
 export const IconTour = wrap(Flag);

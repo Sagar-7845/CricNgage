@@ -7,6 +7,8 @@ import { ballLabel, checkRate, prepareMessage, systemCards, visibleMessages } fr
 import { getRoomsDb } from './firebase.js';
 import { groupByTeam, memberList, shouldClaimHost } from './members.js';
 import * as api from './roomApi.js';
+import { SERVER_FEATURES, mergeScores, tallyFromServer } from './serverCalls.js';
+import { useServerCalls } from './useServerCalls.js';
 import { aggregate, awardKey } from './scores.js';
 import { getFx } from '../fx/fx.js';
 import { createOutbox, enqueue, expiredNote, flush } from '../net/outbox.js';
@@ -87,7 +89,12 @@ export function useRoom({ code, identity, team }) {
   const isHost = hostId === me;
   const teams = feed.info.teams;
   const groups = useMemo(() => groupByTeam(members, teams), [members, teams]);
-  const standings = useMemo(() => aggregate(room.scores, members, teams), [room.scores, members, teams]);
+  // With a server set (VITE_API_URL), calls, their settlement and their points go through it;
+  // chat, presence and the other games stay on Firebase.
+  const publishRoom = useCallback((id) => api.linkServerRoom(db, code, id), [db, code]);
+  const server = useServerCalls({ code, me, nickname: identity.nickname, matchId: api.MATCH_ID, feed, events, ready: room.status === 'ready', serverRoom: room.meta?.serverRoom ?? null, isHost, publishRoom });
+  const scores = useMemo(() => (server.board ? mergeScores(room.scores, server.board) : room.scores), [room.scores, server.board]);
+  const standings = useMemo(() => aggregate(scores, members, teams), [scores, members, teams]);
   const messages = useMemo(() => visibleMessages(room.chat), [room.chat]);
 
   useEffect(() => feed.setCanControl(isHost), [feed, isHost]);
@@ -141,11 +148,12 @@ export function useRoom({ code, identity, team }) {
   const awardPoints = useCallback(
     (source, ref, points, label, { winnerId = me, card = null } = {}) => {
       if (points <= 0) return;
+      if (server.sync && SERVER_FEATURES.includes(source)) return; // the server settles these
       const key = awardKey(source, ref, winnerId);
       api.award(db, code, winnerId, key, { points, source, label, ball: ballLabel(feed.getSnapshot().events), at: feed.serverNow() }).catch(() => {});
       if (card) api.postCard(db, code, `g${key}`, { tone: 'game', text: card, label: ballLabel(feed.getSnapshot().events), ts: feed.serverNow() }).catch(() => {});
     },
-    [db, code, me, feed],
+    [db, code, me, feed, server.sync],
   );
 
   /** A running total under one fixed key (Star Picks): written again as it grows. */
@@ -192,7 +200,7 @@ export function useRoom({ code, identity, team }) {
     hostId,
     isHost,
     standings,
-    scores: room.scores,
+    scores,
     messages,
     send,
     awardPoints,
@@ -217,7 +225,11 @@ export function useRoom({ code, identity, team }) {
     },
     challenges: room.challenges,
     /** Your locked calls; queued while offline, and dropped on reconnect if `lockAt` (server ms) has passed. */
-    writeCalls: (overId, calls, lockAt = null) => submit({ id: `call-${overId}`, kind: 'call', lockAt, run: () => api.writeCalls(db, code, overId, me, calls) }),
+    writeCalls: (overId, calls, lockAt = null) =>
+      server.sync ? server.sync.sendNextOver(overId, calls, lockAt) : submit({ id: `call-${overId}`, kind: 'call', lockAt, run: () => api.writeCalls(db, code, overId, me, calls) }),
+    // only with a server: locked Milestone calls, and "how many were right" from the server
+    writeMilestones: server.sync ? server.sync.sendMilestones : null,
+    crowdFor: server.sync ? (entry) => tallyFromServer(server.windows, entry, events) : null,
     challengeApi: {
       newId: () => api.challengeId(db, code),
       propose: (ch) => api.proposeChallenge(db, code, ch),
