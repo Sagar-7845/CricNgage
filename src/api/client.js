@@ -51,13 +51,13 @@ export function createApiClient({ baseUrl, fetchImpl = (...a) => globalThis.fetc
   }
 
   /** One HTTP request. Returns the JSON body, or throws ApiError. */
-  async function send(method, path, { body, token, key } = {}) {
-    const headers = {};
+  async function send(method, path, { body, token, key, headers: extra, timeout = TIMEOUT_MS } = {}) {
+    const headers = { ...extra };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = `Bearer ${token}`;
     if (key) headers['Idempotency-Key'] = key;
     const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+    const timer = setTimeout(() => abort.abort(), timeout);
     let response;
     try {
       response = await fetchImpl(`${root}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: abort.signal });
@@ -120,6 +120,8 @@ export function createApiClient({ baseUrl, fetchImpl = (...a) => globalThis.fetc
   return {
     request,
     session,
+    /** A request without a login: the wake-up ping, and the pages that use their own key. */
+    open: send,
     setName: (name) => {
       guestName = String(name ?? '').trim().slice(0, 20) || 'Guest';
     },

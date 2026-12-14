@@ -8,16 +8,24 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.config import LOCAL_ORIGINS, cors_origins, jwt_secret
+from app.config import cors_origin_regex, cors_origins, jwt_secret
 from app.db import get_session
 from app.inventory import sweep_forever
-from app.routes import auth, booking, rooms, windows
+from app.routes import auth, booking, ops, rooms, windows
 
 api = APIRouter(prefix="/api/v1")
 api.include_router(auth.router)
 api.include_router(rooms.router)
 api.include_router(windows.router)
 api.include_router(booking.router)
+api.include_router(ops.router)
+
+
+@api.get("/ping")
+async def ping():
+    """Is the server awake? It does not touch the database, so a hosting health check that
+    calls it every few seconds does not keep a sleeping database awake."""
+    return {"status": "ok"}
 
 
 @api.get("/health")
@@ -47,9 +55,9 @@ app = FastAPI(title="CricNgage API", version="1.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins(),
-    allow_origin_regex=LOCAL_ORIGINS,
+    allow_origin_regex=cors_origin_regex(),
     allow_methods=["GET", "POST", "DELETE"],
-    allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+    allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Ops-Key"],
     expose_headers=["Date"],  # the server's time, so the hold countdown is right on any phone
 )
 app.include_router(api)

@@ -2,6 +2,7 @@
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { ServerChip, ServerWaiting } from '../components/experiences/ServerStatus.jsx';
 import { EventList, HoldCard, Notice, TicketList, TicketView, TierList } from '../components/experiences/views.jsx';
 import { soldOut } from './booking.js';
 
@@ -44,6 +45,16 @@ describe('booking screens', () => {
     for (const text of ['Seats 7 to 8', '₹12,000', '₹1,200', '₹13,200', 'MOCK payment']) expect(html).toContain(text);
     expect(draw(TicketList, { tickets: [TICKET], onShow: noop })).toContain('Your tickets');
     expect(draw(TicketList, { tickets: [], onShow: noop })).toBe('');
+  });
+
+  it('shows a chip, a friendly waking message and a way to try again', () => {
+    expect(draw(ServerChip, { status: 'ready' })).toContain('Server ready');
+    expect(draw(ServerChip, { status: 'waking' })).toContain('Waking the server');
+    const waking = draw(ServerWaiting, { status: 'waking', onRetry: noop });
+    expect(waking).toContain('this can take up to a minute');
+    expect(waking).toContain('skeleton');
+    expect(draw(ServerWaiting, { status: 'checking', onRetry: noop })).not.toContain('a minute');
+    expect(draw(ServerWaiting, { status: 'down', onRetry: noop })).toContain('Try again');
   });
 
   it('announces messages', () => {

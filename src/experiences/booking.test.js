@@ -67,6 +67,7 @@ describe('booking rules', () => {
   it('explains a failure in plain words', () => {
     expect(problem(new ApiError(0, 'x')).kind).toBe('offline');
     expect(problem(new ApiError(500, 'x')).title).toBe('The server had a problem');
+    expect(problem(new ApiError(503, 'x')).kind).toBe('offline'); // still waking up
     expect(problem(new ApiError(422, 'At most 6 places per booking')).text).toBe('At most 6 places per booking');
   });
 });

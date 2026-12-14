@@ -28,6 +28,7 @@
   --c-cream: #F4EFD9;          /* primary text: floodlight cream */
   --c-chalk: #A3AECB;          /* secondary text */
   --c-leather: #8E1A22;        /* wickets: a deeper leather red, distinct from the action red */
+  --c-ok: #7BD88F;             /* green: a check passed, the server is ready */
   --c-leather-text: #FF9499;   /* wickets and danger: text on the night base */
 
   /* Action: one vivid red for primary buttons, LIVE, the open-call badge and key moments. Sparingly. */

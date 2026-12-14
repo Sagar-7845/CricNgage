@@ -77,6 +77,19 @@ def assert_balanced():
     return rows
 
 
+def wait_for_expiry():
+    """Wait until every active hold is past its time by the DATABASE's clock, which is the clock
+    that decides. A fixed sleep is not enough: a database in Docker can drift from this computer."""
+    deadline = time.time() + 15
+    still_running = text("select count(*) from holds where status = 'active' and expires_at > clock_timestamp()")
+    while True:
+        with get_engine().connect() as connection:
+            if connection.execute(still_running).scalar_one() == 0:
+                return
+        assert time.time() < deadline, "the holds did not expire"
+        time.sleep(0.1)
+
+
 # ---- no overselling ----
 
 def test_20_parallel_holds_of_2_on_5_places(client):
@@ -161,7 +174,7 @@ def test_an_expired_hold_returns_its_count_when_read(client, monkeypatch):
     event_id, tier_id = make_tier(capacity=5)
     buyer, _ = guest(client)
     assert hold(client, tier_id, buyer, quantity=3).status_code == 201
-    time.sleep(2.3)
+    wait_for_expiry()
     assert available(tier_id) == 2  # nothing has released it yet
 
     tiers = client.get(f"/events/{event_id}/tiers", headers=buyer).json()
@@ -189,7 +202,7 @@ def test_paying_after_expiry_is_refused(client, monkeypatch):
     _, tier_id = make_tier(capacity=5)
     buyer, _ = guest(client)
     hold_id = hold(client, tier_id, buyer, quantity=2).json()["id"]
-    time.sleep(2.3)
+    wait_for_expiry()
 
     assert pay(client, hold_id, buyer).status_code == 410
     assert pay(client, hold_id, buyer).status_code == 410

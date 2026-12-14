@@ -27,7 +27,7 @@ from app.db import get_engine  # noqa: E402
 from app.main import app  # noqa: E402
 
 SERVER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TABLES = "booking_seats, bookings, holds, tiers, events, ledger_entries, calls, call_windows, ball_events, room_members, rooms, users"
+TABLES = "counters, booking_seats, bookings, holds, tiers, events, ledger_entries, calls, call_windows, ball_events, room_members, rooms, users"
 
 
 @pytest.fixture(scope="session", autouse=True)

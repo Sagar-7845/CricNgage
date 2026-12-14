@@ -35,7 +35,8 @@ export const cancelled = () => say('cancelled', 'Hold cancelled', 'The places ar
 
 /** Anything else that went wrong, in plain words. `error` is an ApiError. */
 export function problem(error) {
-  if (error?.status === 0) return say('offline', "Can't reach the server", 'Check your connection and try again.');
+  // 0: nothing came back. 502 to 504: the host is still starting the server
+  if (error?.status === 0 || (error?.status >= 502 && error?.status <= 504)) return say('offline', "Can't reach the server", 'Check your connection and try again.');
   if (error?.status >= 500) return say('error', 'The server had a problem', 'Try again in a moment.');
   return say('error', 'That did not work', error?.detail ?? 'Try again.');
 }

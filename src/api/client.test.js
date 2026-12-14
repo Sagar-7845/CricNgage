@@ -118,6 +118,13 @@ describe('API client', () => {
     expect(client.serverNow()).toBe(START + 90999);
   });
 
+  it('can ask without logging in, with its own headers', async () => {
+    const { client, sent, paths } = setup();
+    await client.open('GET', '/ping', { headers: { 'X-Ops-Key': 'k' } });
+    expect(paths()).toEqual(['/ping']); // no guest was created
+    expect(sent[0].headers).toEqual({ 'X-Ops-Key': 'k' });
+  });
+
   it('trims the address setting', () => {
     expect(cleanUrl(' https://api.test// ')).toBe('https://api.test');
     expect(cleanUrl(undefined)).toBe('');

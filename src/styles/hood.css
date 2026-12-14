@@ -1,0 +1,25 @@
+/* The "Under the hood" page. Tokens from theme.css only; cards and lists come from experiences.css. */
+.hood { display: flex; flex-direction: column; gap: var(--space-5); width: 100%; max-width: 720px; margin: 0 auto; padding: var(--space-4); }
+.hood .group { display: flex; flex-direction: column; gap: var(--space-3); }
+.hood p, .hood h1, .hood h3 { margin: 0; }
+.hood__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.hood__label { font-weight: 700; }
+.hood__input { min-height: var(--tap-min); padding: 0 var(--space-3); background: var(--c-surface-raised); color: var(--c-cream); border: 1px solid var(--c-line); border-radius: var(--radius-s); font: inherit; }
+.hood__input--n { width: 96px; }
+.hood__run { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+
+.hood__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: var(--space-3); margin: 0; }
+.hood__stats dt { color: var(--c-chalk); font-size: 14px; }
+.hood__stats dd { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 32px; font-variant-numeric: tabular-nums; }
+
+.hood__check { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); background: var(--c-surface); border-radius: var(--radius-s); }
+.hood__dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--c-ok); }
+.hood__check--bad .hood__dot { background: var(--c-leather-text); }
+.hood__what { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.hood__verdict { margin-left: auto; font-weight: 700; color: var(--c-ok); }
+.hood__check--bad .hood__verdict { color: var(--c-leather-text); }
+
+.hood__why { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; }
+.hood__why dt { font-weight: 700; }
+.hood__why dd { margin: 0; }
+.hood__step { animation: none; }

@@ -2,7 +2,7 @@
 
 A small API with two parts: rooms with timed calls and a leaderboard, and match experience booking. Python (FastAPI), PostgreSQL, SQLAlchemy 2, Alembic and pytest.
 
-The web app in the project root does **not** use this server yet; it still uses Firebase.
+The web app in the project root uses this server only when `VITE_API_URL` is set (booking, and Next Over and Milestone calls in rooms). To put it online, see [DEPLOY.md](DEPLOY.md).
 
 ## Run it locally (Windows PowerShell)
 
@@ -11,7 +11,7 @@ You need Python 3.12 and Docker. Run these from the `server` folder.
 ```powershell
 # 1. Python packages
 python -m venv .venv
-.\.venv\Scripts\pip install -r requirements.txt
+.\.venv\Scripts\pip install -r requirements-dev.txt
 
 # 2. Settings: copy the example, then fill in the three values
 Copy-Item .env.example .env
@@ -31,6 +31,8 @@ Get-Content .env | Where-Object { $_ -match '^\w+=' } | ForEach-Object { $n, $v 
 .\.venv\Scripts\uvicorn app.main:app --port 8000
 ```
 
+With the server running, `python smoke.py http://127.0.0.1:8000` checks every step of the two main flows.
+
 Then open `http://127.0.0.1:8000/docs` to try the API in the browser.
 
 If the container already exists, `docker start cricngage-postgres` is enough for step 3.
@@ -49,7 +51,10 @@ If the container already exists, `docker start cricngage-postgres` is enough for
 | `POST /windows/{id}/settle` | host | Set the right answer and pay points once |
 | `GET /rooms/{id}/windows` | member | The questions, your answers, and how many picked each once locked |
 | `GET /rooms/{id}/leaderboard` | member | Ranked totals |
+| `POST /rooms/{id}/host` | host | Hand the host role to another member (`player_ref`) |
 | `GET /health` | anyone | Is the server up and the database reachable |
+| `GET /ping` | anyone | Is the server awake (no database) |
+| `POST /ops/lab`, `GET /ops/counters`, `GET /ops/checks` | `X-Ops-Key` header | The "Under the hood" page |
 
 | Error code | Meaning |
 |---|---|
@@ -107,7 +112,7 @@ A browser only lets a page call another address if that server allows it. Pages 
 - A member can give a `player_ref`, the web app's own player id, so the two leaderboards can be matched.
 
 ### Waiting in line for a database connection
-The first version froze under 600 requests: every worker thread was waiting for a database connection, while the requests holding connections were waiting for a thread. Now at most 40 requests (the number of connections) use the database at once, and the rest wait without holding a thread. A test sends 600 requests to check it.
+The first version froze under 600 requests: every worker thread was waiting for a database connection, while the requests holding connections were waiting for a thread. Now at most as many requests as there are connections (`DB_POOL_SIZE`, default 5) use the database at once, and the rest wait without holding a thread. A test sends 600 requests to check it.
 
 ### Settings only from the environment
 Nothing secret is in the code, and `.env` is git-ignored. The tests refuse to start if `TEST_DATABASE_URL` is the same as `DATABASE_URL`, because they empty every table.
@@ -148,7 +153,7 @@ Sells packages for a match **by count** (Lounge, Club, General), not from a seat
 | 410 | Paying a hold that has expired |
 | 422 | More places than the tier allows per booking, or a badly shaped request |
 
-Optional settings: `HOLD_SECONDS` (default 300) and `SWEEP_SECONDS` (default 10).
+Optional settings: `HOLD_SECONDS` (default 300), `SWEEP_SECONDS` (default 10) and `MAX_ACTIVE_HOLDS` (default 2).
 
 ### Design choices, in simple words
 
@@ -161,6 +166,8 @@ Optional settings: `HOLD_SECONDS` (default 300) and `SWEEP_SECONDS` (default 10)
 **One change at a time per tier.** Every action that changes counts first locks the tier's row. Requests for the same tier queue; other tiers carry on. Everyone locks the tier before the hold, so two requests cannot deadlock.
 
 **Safe retries.** A hold needs an `Idempotency-Key`. The same key and request returns the same hold, even if the tier has filled up since. The database keeps `(user, key)` unique, which also catches one key being sent to two different tiers at once.
+
+**A limit per person.** At most 2 unpaid holds at once, or one person could set every place aside. The count is taken while the person's own row is locked, so two requests for two different tiers cannot both see "only one so far".
 
 **Holds expire.** The database's clock sets and checks the expiry. Places come back in two ways: when someone reads or changes that tier, and through a background sweep for tiers nobody is looking at.
 
@@ -189,8 +196,18 @@ Removing the "enough places left" rule makes the tests show a count of -113. Rem
 ### Booking limits (not built yet)
 
 - No real payment, refunds or cancelling a paid booking.
-- One person can hold places again and again with new keys; there is no per-person limit or rate limit.
+- The hold limit is per guest login. Someone who makes new guests gets a new allowance; there is no rate limit.
 - Requests for one tier are handled one at a time. That is simple and correct, but a very popular tier would become a queue.
+
+## Under the hood (operations)
+
+Set `OPS_KEY` (16 characters or more) to switch these on; without it they answer 404.
+
+- **Concurrency lab.** Up to 500 buyers (default 200) rush a tier of 50 places that exists only for this, through `place_hold`, the same function the booking endpoint uses. It runs inside the server: at most `DB_POOL_SIZE` attempts are in the database at one moment. While it runs, other requests wait their turn.
+- **Counters** (table `counters`): repeats answered from saved results, conflicts (409), late calls (423) and expired holds. The lab's own attempts are not counted.
+- **Checks**: for every tier, capacity = available + held + sold; for every room, leaderboard total = ledger total.
+
+The web page is at `#/hood`.
 
 ## Limits (not built yet)
 
@@ -200,6 +217,6 @@ Removing the "enough places left" rule makes the tests show a count of -113. Rem
 - No rate limiting, so one person can create many guests.
 - Anyone who knows a room's id can join it.
 - A token cannot be cancelled before it expires, and a stolen one could be renewed for up to 24 hours.
-- The host role in a room cannot be handed to someone else.
-- The limit of 40 connections is per server process. Running several processes needs a smaller number each, or a connection pooler.
+- The host role passes on only when the host leaves on purpose (see [DEPLOY.md](DEPLOY.md)).
+- `DB_POOL_SIZE` is per server process. Running several processes needs a smaller number each, or a connection pooler.
 - Not deployed.
