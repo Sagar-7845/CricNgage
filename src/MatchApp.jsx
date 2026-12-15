@@ -712,7 +712,7 @@ export default function MatchApp({ session = null, rooms = null, demo = null }) 
               <ExperiencesPage askName={!demo} />
             </Suspense>
           )}
-          {page === 'calls' && <CallsPage ledger={ledger} calls={calls} milestones={feed.milestoneData ? milestones : null} openNow={openNow} />}
+          {page === 'calls' && <CallsPage ledger={ledger} calls={calls} milestones={feed.milestoneData ? milestones : null} openNow={openNow} rankNote={apiEnabled && !demo} />}
           {page === 'room' && (
             <RoomPage
               room={session}

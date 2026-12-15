@@ -4,6 +4,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { waker } from '../../api/index.js';
 import { leftBehind } from '../../profile/account.js';
+import { MATCH_POINTS_LABEL, MATCH_POINTS_SHORT, RANK_POINTS_LABEL, RANK_POINTS_SHORT, RANK_RULE } from '../../profile/labels.js';
 import { NAME_MAX } from '../../profile/profile.js';
 import { RANKS } from '../../profile/rank.js';
 import { askForTickets, onOpenProfile, profile } from '../../profile/shared.js';
@@ -75,17 +76,14 @@ export function ProfileChip({ matchPoints, room, onTickets }) {
       <button
         type="button"
         className="profile-chip"
-        aria-label={`Profile: ${name}, ${me.rank.name}, ${me.points} points${account ? `, signed in as ${me.username}` : ', guest'}`}
+        aria-label={`Profile: ${name}, ${me.rank.name}, ${me.points} rank points from room calls, ${matchPoints} points this match${account ? `, signed in as ${me.username}` : ', guest'}`}
         onClick={() => {
           setOpen(true);
           profile.load();
         }}
       >
         <span className="profile-chip__avatar" aria-hidden="true">{initial(me.name)}</span>
-        <span className="profile-chip__text">
-          <span className="profile-chip__name">{name}</span>
-          <span className="profile-chip__rank">{me.rank.name} · {me.points} pts</span>
-        </span>
+        <ChipText name={name} rank={me.rank} rankPoints={me.points} matchPoints={matchPoints} />
         <span className="profile-chip__more" aria-hidden="true"><IconChevron /></span>
       </button>
       <ResponsiveSheet open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} title={TITLES[view] ?? 'Your profile'} className="profile-sheet">
@@ -103,10 +101,7 @@ export function ProfileChip({ matchPoints, room, onTickets }) {
           {view === 'menu' && (
             <>
               <Ladder rank={me.rank} />
-              <p className="profile-sheet__note">
-                Rank points: <strong>{me.points}</strong>, won on the server (Next Over Call and Milestone Call in rooms, every room counted).
-                {' '}This match on this device: {matchPoints} points, which do not count towards the rank.
-              </p>
+              <PointsNote rankPoints={me.points} matchPoints={matchPoints} />
               <ul className="profile-menu">
                 {!account && (
                   <>
@@ -167,6 +162,28 @@ export function ProfileChip({ matchPoints, room, onTickets }) {
         </div>
       </ResponsiveSheet>
     </>
+  );
+}
+
+/** The chip's text: name, then rank with its server points, then this match's points. */
+export function ChipText({ name, rank, rankPoints, matchPoints }) {
+  return (
+    <span className="profile-chip__text">
+      <span className="profile-chip__name">{name}</span>
+      <span className="profile-chip__rank">{rank.name} · {rankPoints} {RANK_POINTS_SHORT}</span>
+      <span className="profile-chip__rank">{MATCH_POINTS_SHORT}: {matchPoints}</span>
+    </span>
+  );
+}
+
+/** The two kinds of points in the profile sheet, each with its label, and the rule for the rank. */
+export function PointsNote({ rankPoints, matchPoints }) {
+  return (
+    <div className="profile-sheet__note">
+      <p className="profile-sheet__note">{RANK_POINTS_LABEL}: <strong>{rankPoints}</strong></p>
+      <p className="profile-sheet__note">{MATCH_POINTS_LABEL}: <strong>{matchPoints}</strong></p>
+      <p className="profile-sheet__note">{RANK_RULE}</p>
+    </div>
   );
 }
 
