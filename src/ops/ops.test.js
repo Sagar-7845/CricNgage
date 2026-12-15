@@ -47,7 +47,10 @@ describe('Under the hood', () => {
   });
 
   it('shows counters, and green or red checks with a word as well as a colour', () => {
-    expect(draw(Counters, { counters: { repeats_answered: 7, conflicts: 2, late_calls: 1, expired_holds: 0 } })).toContain('Late calls refused');
+    const counted = draw(Counters, { counters: { repeats_answered: 7, conflicts: 2, late_calls: 1, expired_holds: 0 } });
+    expect(counted).toContain('Late calls refused');
+    expect(counted).toContain('Conflicts refused (real requests)');
+    expect(counted).toContain('Lab runs are not counted');
     const checks = {
       tiers: [{ event: 'A vs B', tier: 'Club', capacity: 10, available: 5, held: 3, sold: 2, ok: true }],
       rooms: { checked: 1, broken: 1, rooms: [{ room: 'X1', leaderboard_total: 0, ledger_total: 10, ok: false }] },

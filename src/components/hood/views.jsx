@@ -58,7 +58,7 @@ export function Lab({ result, busy, onRun }) {
 
 const COUNTERS = [
   ['repeats_answered', 'Repeats answered from saved results'],
-  ['conflicts', 'Conflicts refused'],
+  ['conflicts', 'Conflicts refused (real requests)'],
   ['late_calls', 'Late calls refused (window locked)'],
   ['expired_holds', 'Holds expired and returned'],
 ];
@@ -67,6 +67,7 @@ export function Counters({ counters }) {
   return (
     <section className="group" aria-labelledby="hood-count-h">
       <h2 id="hood-count-h" className="group__title">Live counters</h2>
+      <p className="exp-card__meta">Counted from real requests to the server since the last stock reset. Lab runs are not counted: their conflicts show in the lab result above.</p>
       <dl className="hood__stats">
         {COUNTERS.map(([name, label]) => <Stat key={name} label={label} value={counters?.[name] ?? '–'} />)}
       </dl>
