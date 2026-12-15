@@ -124,6 +124,20 @@ In the Vercel project: **Settings**, then **Environment Variables**.
 
 Then open the site, go to **Experiences**, hold a place and pay with the mock payment. For the hidden page, add `#/hood` to the address and type your `OPS_KEY`.
 
+## Fresh stock before a demo
+
+`reset_demo_stock.py` removes every booking, booking seat and hold, and the Under the hood counters, then gives each tier its capacity from `seed.py` back (the lab tier 50). Users, accounts, rooms, calls, points, login failures and Alembic's table are kept. It shows everything first and asks you to type `RESET`. Running it twice is safe.
+
+```powershell
+$secret = Read-Host "Neon DIRECT connection string" -AsSecureString
+$env:DATABASE_URL = [System.Net.NetworkCredential]::new('', $secret).Password
+.\.venv\Scripts\python reset_demo_stock.py --dry-run   # look first: changes nothing
+.\.venv\Scripts\python reset_demo_stock.py             # type RESET when asked
+Remove-Item env:DATABASE_URL
+```
+
+Every account's "My tickets" is empty afterwards. Close any open Experiences page that is holding places before you run it, and reload pages afterwards: a page open during a reset has not been tested.
+
 ## What to expect on free plans
 
 - **The first visit after a quiet spell is slow.** The app shows "Waking the server" and keeps trying. A room's first call window may pass before the server is awake.
